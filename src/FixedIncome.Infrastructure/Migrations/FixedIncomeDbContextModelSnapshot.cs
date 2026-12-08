@@ -64,6 +64,12 @@ namespace FixedIncome.Infrastructure.Migrations
                         .HasColumnType("numeric(18,6)")
                         .HasColumnName("rate");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.ToTable("fixed_income_asset", (string)null);

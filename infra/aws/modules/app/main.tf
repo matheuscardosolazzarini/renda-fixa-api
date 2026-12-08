@@ -90,6 +90,10 @@ resource "aws_ecs_task_definition" "api" {
         {
           name  = "ASPNETCORE_ENVIRONMENT"
           value = "Production"
+        },
+        {
+          name  = "ForwardedHeaders__KnownNetworks__0"
+          value = var.vpc_cidr
         }
       ]
       secrets = local.secrets

@@ -176,6 +176,19 @@ run "outputs_expoem_os_tres_sgs_e_as_duas_subnets" {
   }
 }
 
+run "output_expoe_o_cidr_da_vpc" {
+  command = plan
+
+  module {
+    source = "./modules/network"
+  }
+
+  assert {
+    condition     = output.vpc_cidr == var.vpc_cidr
+    error_message = "vpc_cidr deve expor o CIDR usado pela VPC"
+  }
+}
+
 # Saída da tarefa (e da migração, que usa o mesmo SG): só HTTPS para a internet (GHCR, Secrets Manager, CloudWatch
 # Logs, ECS e a API do SGS do Banco Central, todos em 443) e o PostgreSQL só para o SG do RDS. O DNS da VPC
 # (Route 53 Resolver, VPC+2) não precisa de regra: a documentação da AWS diz que security groups não o bloqueiam.

@@ -5,6 +5,8 @@ using FixedIncome.Application.Tests.TestData;
 using FixedIncome.Application.UseCases;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
+using FixedIncome.Domain.ValueObjects;
+using System.Reflection;
 
 namespace FixedIncome.Application.Tests.UseCases;
 
@@ -13,6 +15,32 @@ public class GetPortfolioSummaryUseCaseTests
     // Relógio bem distante das datas dos testes: se o caso de uso usasse a data de hoje onde deve
     // usar a última cotação de CDI, os valores esperados não bateriam.
     private static readonly DateTimeOffset Now = new(2025, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Consolidado_devolve_400_quando_a_soma_das_posicoes_estoura()
+    {
+        // Arrange
+        var start = new DateOnly(2025, 1, 2);
+        var holidays = TestMarket.Holidays().Append(new Holiday(new DateOnly(2040, 1, 1), "Extensão de cobertura do teste")).ToArray();
+        var calendar = new BusinessDayCalendar(holidays);
+        var referenceDate = DataComDiasUteis(calendar, start, 2_520);
+        var asset = MaterializarAssetAcimaDoTeto();
+        var positions = Enumerable.Range(0, 17).Select(_ => new Position(asset, 4_000m, start)).ToArray();
+        var clock = new TimeProviderStub(Now);
+        var useCase = new GetPortfolioSummaryUseCase(
+            new PositionRepositoryStub(positions),
+            new FixedIncomeAssetRepositoryStub(new[] { asset }),
+            new PositionProjector(
+                new MarketDataLoader(new HolidayRepositoryStub(holidays), new IndexRateRepositoryStub(Array.Empty<IndexRate>()), clock),
+                clock));
+
+        // Act
+        var response = await useCase.ExecuteAsync(referenceDate);
+
+        // Assert
+        Assert.Equal(400, response.StatusCode);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", response.Message);
+    }
 
     [Fact]
     public async Task Caminho_de_sucesso_com_tipos_diferentes_retorna_200_com_totais_por_tipo()
@@ -1364,6 +1392,38 @@ public class GetPortfolioSummaryUseCaseTests
         return new FixedIncomeAsset(name, issuer, assetType, indexType, rate, start, start.AddYears(2));
     }
 
+    private static FixedIncomeAsset MaterializarAssetAcimaDoTeto()
+    {
+        var constructor = typeof(FixedIncomeAsset).GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic, binder: null, Type.EmptyTypes, modifiers: null)!;
+        var asset = (FixedIncomeAsset)constructor.Invoke(null);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.Name))!.SetValue(asset, "Título legado");
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.Issuer))!.SetValue(asset, "Emissor teste");
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.AssetType))!.SetValue(asset, AssetType.Cdb);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.IndexType))!.SetValue(asset, IndexType.PreFixed);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.Rate))!.SetValue(asset, 25_500m);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.IssueDate))!.SetValue(asset, new DateOnly(2025, 1, 2));
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.MaturityDate))!.SetValue(asset, new DateOnly(2040, 1, 1));
+        return asset;
+    }
+
+    private static DateOnly DataComDiasUteis(BusinessDayCalendar calendar, DateOnly from, int days)
+    {
+        var date = from;
+        var count = 0;
+        while (count < days)
+        {
+            if (calendar.IsBusinessDay(date))
+            {
+                count++;
+            }
+
+            date = date.AddDays(1);
+        }
+
+        return date;
+    }
+
     // Soma de cada campo monetário dos itens contra o total correspondente (RN-07): a lista única
     // de projeções alimenta os totais e os itens, então a soma é exata.
     private static void AssertFechamento(PortfolioSummaryResponse data)
@@ -1527,6 +1587,6 @@ public class GetPortfolioSummaryUseCaseTests
         public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId) =>
             Task.FromResult(_positions.Where(p => p.AssetId == assetId).AsEnumerable());
 
-        public Task AddAsync(Position position) => Task.CompletedTask;
+        public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }
 }

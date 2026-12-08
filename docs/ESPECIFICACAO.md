@@ -34,6 +34,8 @@ projetada para uma data, já líquida de imposto de renda.
   indexador (RN-13) e projeção consolidada por título (RN-14)
 - Contrato v3 para o front (F13): ganho líquido (RN-15), próxima faixa de IR (RN-16), fim do IOF
   (RN-17) e totais por título no consolidado (RN-18)
+- Endurecimento pós-auditoria (F14): teto de taxa por indexador (RN-19), RN-06 garantida sob
+  requisições simultâneas, limite de escritas por cliente e ajustes de configuração do repositório
 
 ### Fora do escopo
 
@@ -130,7 +132,13 @@ vencimento é rejeitado.
 não pode ter `IssueDate` nem `MaturityDate` alteradas. Permitir isso tornaria
 retroativamente inválido um aporte que era válido no momento do registro, violando a
 RN-05 sem que ninguém tenha feito nada errado. `Name`, `Issuer` e `Rate` permanecem
-alteráveis em qualquer situação.
+alteráveis em qualquer situação. A regra vale também sob requisições simultâneas (F14): uma
+alteração de datas e um aporte no mesmo título não podem ser gravados de forma que o aporte fique
+fora da vigência do título. Quando as duas operações disputam o mesmo título, uma delas é
+rejeitada com 409, e nenhuma posição fora da vigência chega ao banco. Como a proteção é por versão
+do título, também recebem 409 dois aportes simultâneos no mesmo título, uma alteração simultânea a
+um aporte, mesmo que só de nome ou taxa, e duas alterações, ou uma alteração e uma remoção,
+simultâneas. Em todos os casos, repetir a operação resolve (aceito pelo Matheus em 08/12/2026).
 
 **RN-07 — Coerência do consolidado.** Os totais do resumo da carteira são obtidos somando
 os valores já arredondados de cada projeção individual, não arredondando a soma dos
@@ -274,6 +282,14 @@ dos itens de `positions` daquele título (RN-07), saídos da mesma lista de proj
 data são as do consolidado. A ordem é a da primeira aparição do título em `positions`. `byAsset`
 não traz marca de estimado nem de projetado: quem exibe olha os itens de `positions` do título.
 
+**RN-19 — Teto da taxa** (v2, F14). A taxa de um título tem um teto de negócio que depende do
+indexador: PreFixed até 100% ao ano, Ipca até 100% ao ano de taxa real e Cdi até 500% do CDI. Taxa
+acima do teto é rejeitada no cadastro e na alteração do título com 400. O limite anterior, de
+1 trilhão, era só o limite da coluna e continua valendo como trava técnica. Títulos já gravados
+acima do teto continuam legíveis; para alterá-los, a nova taxa precisa respeitar o teto. Se um
+cálculo ainda assim ultrapassar a capacidade numérica do `decimal`, a API responde 400 com
+mensagem de domínio, nunca 500, como o `DecimalMath.Pow` já faz.
+
 ## Endpoints
 
 | Método | Rota | Descrição |
@@ -387,6 +403,7 @@ São regras que independem de orquestração e precisam ser testáveis sem infra
 | Regras de arquitetura (v2) | NetArchTest.Rules |
 | Mutation testing (v2) | Stryker.NET no Domain, com limite de 80% (`break`), em workflow separado (`mutation.yml`: semanal e sob demanda, fora do CI de cada push) |
 | Navegação do código | graphify, com o grafo local em `graphify-out/`, fora do versionamento |
+| Limite de escritas (v2, F14) | RateLimiter nativo do ASP.NET Core nas rotas de escrita (POST, PUT, PATCH e DELETE; hoje não há rota PATCH), por IP do cliente, com janela fixa de 30 requisições por minuto, configurável em `RateLimiting:WritesPerMinute` (decisão de 08/12/2026: os testes ponta a ponta do front fazem mais escritas que isso; valor inválido impede a API de subir). Acima disso, 429 no envelope de erro da API. Leituras não têm limite. Atrás do ALB, o IP vem do `X-Forwarded-For` pelo middleware de forwarded headers. Paginação das listas fica fora da F14, porque muda o contrato que o front usa (decisão de 07/12/2026) |
 | Projeção futura (v2, F12) | Taxa constante: o último CDI diário publicado e, no IPCA, a média geométrica dos últimos 12 meses (decisão de 26/11/2026). As expectativas do Boletim Focus ficaram de fora por exigirem mais uma fonte externa |
 
 Padrões mantidos do projeto: controller herda `ControllerBase` e retorna
@@ -459,6 +476,13 @@ validação ao vivo da F11 foi adiada pelo Matheus e não bloqueia a F12 (decis�
 **F13 — Contrato v3 para o front.** O que ainda obrigaria o front a calcular: o ganho líquido, a
 data em que o imposto de cada depósito cai, a data em que o IOF zera e os totais de cada título na
 lista. RN-15 a RN-18, só aditivas. Depende da F12 (decisão de 27/11/2026).
+
+**F14 — Endurecimento pós-auditoria.** Correções das pistas da auditoria de segurança de
+06/12/2026 que dá para testar localmente: teto de taxa (RN-19) e erro de estouro como 400, RN-06
+sob concorrência, limite de escritas por cliente, portas do Docker Compose só em `127.0.0.1` e
+ajustes do repositório (`.claude/settings.local.json` fora do versionamento,
+`appsettings.Development.json` fora da imagem e `packages.lock.json` do NuGet). O que depende da
+AWS ficou como pendência da F11 (decisão de 07/12/2026). Depende da F13.
 
 Passos e critérios de cada fase da v2 estão em `docs/ROADMAP.md`. O detalhamento de execução
 fica em `docs/SPEC-Fx-EXECUCAO.md`, escrito no começo de cada fase.

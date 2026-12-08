@@ -1,7 +1,9 @@
+using FixedIncome.Application.Common;
 using FixedIncome.Application.Repositories;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Infrastructure.Context;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace FixedIncome.Infrastructure.Repositories;
 
@@ -38,9 +40,33 @@ public class PositionRepository : IPositionRepository
             .ToListAsync();
     }
 
-    public async Task AddAsync(Position position)
+    public async Task AddAsync(Position position, FixedIncomeAsset asset)
     {
+        if (_context.Entry(asset).State == EntityState.Detached)
+        {
+            throw new InvalidOperationException("O título precisa ter sido lido pelo mesmo contexto antes de gravar o aporte.");
+        }
+
+        // RN-06 sob concorrência: o aporte regrava o título conferindo o xmin lido, na mesma transação.
+        // A FK só trava a linha do título em FOR KEY SHARE, que não conflita com o UPDATE de datas; sem
+        // este toque, uma alteração de datas simultânea e o aporte gravariam os dois.
         await _context.Positions.AddAsync(position);
-        await _context.SaveChangesAsync();
+        _context.Entry(asset).State = EntityState.Modified;
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyConflictException();
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException postgresException
+            && postgresException.SqlState == PostgresErrorCodes.ForeignKeyViolation
+            && postgresException.ConstraintName == "FK_position_fixed_income_asset_asset_id")
+        {
+            // O título foi removido entre a leitura e a gravação do aporte: é a mesma disputa protegida pela RN-06.
+            throw new ConcurrencyConflictException();
+        }
     }
 }

@@ -49,6 +49,7 @@ public class GetPortfolioSummaryUseCase : IGetPortfolioSummaryUseCase
         }
 
         ProjectionResult projected;
+        PortfolioSummary summary;
 
         // A data do resumo é resolvida dentro do projetor, depois do 404 e do filtro por data, e
         // dentro deste tratamento de DomainException, para uma falha do calendário ou da cotação
@@ -56,6 +57,8 @@ public class GetPortfolioSummaryUseCase : IGetPortfolioSummaryUseCase
         try
         {
             projected = await _projector.ProjectAsync(positions, assets, referenceDate);
+            // RN-07: os totais somam os valores jÃ¡ arredondados das projeÃ§Ãµes individuais.
+            summary = PortfolioSummary.Create(projected.Items.Select(p => (p.Projection, p.Asset.Id, p.Asset.AssetType)));
         }
         catch (DomainException ex)
         {
@@ -64,8 +67,6 @@ public class GetPortfolioSummaryUseCase : IGetPortfolioSummaryUseCase
 
         // Lista única: posição, título, projeção e data usada. Alimenta os totais (RN-07) e os itens de
         // Positions, para a soma dos itens fechar exatamente com os totais, sem recalcular.
-        var summary = PortfolioSummary.Create(projected.Items.Select(p => (p.Projection, p.Asset.Id, p.Asset.AssetType)));
-
         // Mesma ordem do repositório (D-6) e a mesma projeção que alimentou os totais.
         var items = projected.Items
             .Select(p => new PortfolioSummaryResponse.PortfolioPositionResponse(

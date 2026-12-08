@@ -79,36 +79,52 @@ public class Position : BaseEntity
 
         var isEstimated = false;
         var isProjected = false;
-        var growthFactor = asset.IndexType switch
+        var isIofExempt = false;
+        decimal investedAmount;
+        decimal grossAmount;
+        decimal grossYield;
+        decimal iofRate;
+        decimal taxRate;
+        decimal iofAmount;
+        decimal taxAmount;
+
+        try
         {
-            IndexType.PreFixed => PreFixedFactor(asset.Rate, businessDays.Count),
-            IndexType.Cdi => CdiFactor(asset.Rate, businessDays, market, out isProjected),
-            IndexType.Ipca => IpcaFactor(asset.Rate, businessDays, market, out isEstimated, out isProjected),
-            _ => throw new DomainException($"IndexType não suportado: {asset.IndexType}.")
-        };
+            var growthFactor = asset.IndexType switch
+            {
+                IndexType.PreFixed => PreFixedFactor(asset.Rate, businessDays.Count),
+                IndexType.Cdi => CdiFactor(asset.Rate, businessDays, market, out isProjected),
+                IndexType.Ipca => IpcaFactor(asset.Rate, businessDays, market, out isEstimated, out isProjected),
+                _ => throw new DomainException($"IndexType não suportado: {asset.IndexType}.")
+            };
 
-        // Ordem de arredondamento (achado B1): cada valor sai do anterior já arredondado, para
-        // que bruto - IOF - IR feche exatamente com o líquido e a RN-07 feche no consolidado.
-        var investedAmount = Round2(InvestedAmount);
-        var grossAmount = Round2(InvestedAmount * growthFactor);
-        var grossYield = grossAmount - investedAmount;
+            // Ordem de arredondamento (achado B1): cada valor sai do anterior já arredondado, para
+            // que bruto - IOF - IR feche exatamente com o líquido e a RN-07 feche no consolidado.
+            investedAmount = Round2(InvestedAmount);
+            grossAmount = Round2(InvestedAmount * growthFactor);
+            grossYield = grossAmount - investedAmount;
 
-        // RN-11: LCA tem IOF zero (Decreto 6.306/2007, art. 32, § 2º, V); LCI e Tesouro pagam.
-        var isIofExempt = asset.AssetType == AssetType.Lca;
-        var iofRate = isIofExempt ? 0m : IofTable.RateFor(elapsedDays);
-        var taxRate = IncomeTaxTable.RateFor(asset.AssetType, elapsedDays);
+            // RN-11: LCA tem IOF zero (Decreto 6.306/2007, art. 32, § 2º, V); LCI e Tesouro pagam.
+            isIofExempt = asset.AssetType == AssetType.Lca;
+            iofRate = isIofExempt ? 0m : IofTable.RateFor(elapsedDays);
+            taxRate = IncomeTaxTable.RateFor(asset.AssetType, elapsedDays);
 
-        // Sem rendimento positivo não há imposto, mas as alíquotas seguem as da tabela pelo prazo.
-        var iofAmount = 0m;
-        var taxAmount = 0m;
+            // Sem rendimento positivo não há imposto, mas as alíquotas seguem as da tabela pelo prazo.
+            iofAmount = 0m;
+            taxAmount = 0m;
 
-        // Stryker disable once Equality : com grossYield == 0 o ramo executado dá iofAmount = 0.00m e taxAmount = 0.00m, numericamente iguais aos 0m iniciais; só a escala difere
-        if (grossYield > 0)
+            // Stryker disable once Equality : com grossYield == 0 o ramo executado dá iofAmount = 0.00m e taxAmount = 0.00m, numericamente iguais aos 0m iniciais; só a escala difere
+            if (grossYield > 0)
+            {
+                iofAmount = Round2(grossYield * iofRate / 100);
+
+                // RN-03: o IR incide sobre o rendimento menos o IOF, nunca sobre o principal.
+                taxAmount = Round2((grossYield - iofAmount) * taxRate / 100);
+            }
+        }
+        catch (OverflowException)
         {
-            iofAmount = Round2(grossYield * iofRate / 100);
-
-            // RN-03: o IR incide sobre o rendimento menos o IOF, nunca sobre o principal.
-            taxAmount = Round2((grossYield - iofAmount) * taxRate / 100);
+            throw new DomainException(DecimalMath.OverflowMessage);
         }
 
         // RN-16: a próxima faixa de IR vale a partir de aporte + FromDay (dias corridos, AddDays: 721

@@ -11,5 +11,5 @@ public interface IPositionRepository
     // Usado para impedir a remoção de um título com aportes e para a consolidação da carteira na F5.
     Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId);
 
-    Task AddAsync(Position position);
+    Task AddAsync(Position position, FixedIncomeAsset asset);
 }

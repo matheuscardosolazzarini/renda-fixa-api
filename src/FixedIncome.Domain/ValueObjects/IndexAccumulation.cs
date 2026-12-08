@@ -82,18 +82,25 @@ public static class IndexAccumulation
         var effectiveMonth = toMonth < last.Month ? toMonth : last.Month;
         var effectiveTo = toMonth > last.Month ? last.Month.AddMonths(1).AddDays(-1) : to;
 
-        var product = 1m;
-        for (var month = fromMonth; month <= effectiveMonth; month = month.AddMonths(1))
+        try
         {
-            var variation = market.GetIpca(month)
-                ?? throw new DomainException($"Cotação de IPCA ausente para {month:yyyy-MM}.");
+            var product = 1m;
+            for (var month = fromMonth; month <= effectiveMonth; month = month.AddMonths(1))
+            {
+                var variation = market.GetIpca(month)
+                    ?? throw new DomainException($"Cotação de IPCA ausente para {month:yyyy-MM}.");
 
-            product *= 1 + variation / 100;
+                product *= 1 + variation / 100;
+            }
+
+            var factor = Math.Round(product, 7, MidpointRounding.AwayFromZero);
+
+            return new IndexAccumulationResult(ToPercentage(factor), effectiveTo);
         }
-
-        var factor = Math.Round(product, 7, MidpointRounding.AwayFromZero);
-
-        return new IndexAccumulationResult(ToPercentage(factor), effectiveTo);
+        catch (OverflowException)
+        {
+            throw new DomainException(DecimalMath.OverflowMessage);
+        }
     }
 
     // RN-09, metodologia do caderno de fórmulas da B3: fator diário 1 + CDI/100 × percentual/100,
@@ -107,8 +114,15 @@ public static class IndexAccumulation
 
         foreach (var rate in dailyRates)
         {
-            var dailyFactor = 1 + rate / 100 * percentOfCdi / 100;
-            accumulated = decimal.Truncate(accumulated * dailyFactor * CdiScale) / CdiScale;
+            try
+            {
+                var dailyFactor = 1 + rate / 100 * percentOfCdi / 100;
+                accumulated = decimal.Truncate(accumulated * dailyFactor * CdiScale) / CdiScale;
+            }
+            catch (OverflowException)
+            {
+                throw new DomainException(DecimalMath.OverflowMessage);
+            }
         }
 
         return Math.Round(accumulated, 8, MidpointRounding.AwayFromZero);

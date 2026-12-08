@@ -35,7 +35,14 @@ public class DeleteAssetUseCase : IDeleteAssetUseCase
             return ApiResponse<object>.BadRequest("Título possui aportes e não pode ser removido.");
         }
 
-        await _assetRepository.DeleteAsync(asset);
+        try
+        {
+            await _assetRepository.DeleteAsync(asset);
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            return ApiResponse<object>.Conflict(ex.Message);
+        }
 
         return ApiResponse<object>.NoContent();
     }

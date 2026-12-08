@@ -80,21 +80,42 @@ public class CreateAssetUseCaseTests
         Assert.Null(repository.AssetAdicionado);
     }
 
-    // B-01: rate numeric(18,6) aceita até 999999999999,999999.
-    [Fact]
-    public async Task Taxa_no_ultimo_valor_que_cabe_na_coluna_cria_o_titulo_e_retorna_201()
+    [Theory]
+    [InlineData("PreFixed", 100)]
+    [InlineData("Ipca", 100)]
+    [InlineData("Cdi", 500)]
+    public async Task Taxa_no_teto_do_indexador_cria_o_titulo_e_retorna_201(string indexType, decimal rate)
     {
         // Arrange
         var repository = new FixedIncomeAssetRepositoryStub();
         var useCase = new CreateAssetUseCase(repository);
-        var request = CriarRequestValido() with { Rate = 999999999999.999999m };
+        var request = CriarRequestValido() with { IndexType = indexType, Rate = rate };
 
         // Act
         var response = await useCase.ExecuteAsync(request);
 
         // Assert
         Assert.Equal(201, response.StatusCode);
-        Assert.Equal(999999999999.999999m, response.Data!.Rate);
+        Assert.Equal(rate, response.Data!.Rate);
+    }
+
+    [Theory]
+    [InlineData("PreFixed", 100.000001)]
+    [InlineData("Ipca", 100.000001)]
+    [InlineData("Cdi", 500.000001)]
+    public async Task Taxa_acima_do_teto_do_indexador_retorna_400_sem_gravar(string indexType, decimal rate)
+    {
+        // Arrange
+        var repository = new FixedIncomeAssetRepositoryStub();
+        var useCase = new CreateAssetUseCase(repository);
+        var request = CriarRequestValido() with { IndexType = indexType, Rate = rate };
+
+        // Act
+        var response = await useCase.ExecuteAsync(request);
+
+        // Assert
+        Assert.Equal(400, response.StatusCode);
+        Assert.Null(repository.AssetAdicionado);
     }
 
     [Theory]
@@ -112,7 +133,7 @@ public class CreateAssetUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Rate deve ser menor que 1000000000000.", response.Message);
+        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", response.Message);
         Assert.Null(repository.AssetAdicionado);
     }
 

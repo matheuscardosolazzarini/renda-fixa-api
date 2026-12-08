@@ -8,6 +8,11 @@ variable "vpc_id" {
   type        = string
 }
 
+variable "vpc_cidr" {
+  description = "CIDR da VPC, confiável como origem do X-Forwarded-For enviado pelo ALB."
+  type        = string
+}
+
 variable "subnet_ids" {
   description = "Subnets públicas (duas, em AZs diferentes) do ALB e das tarefas."
   type        = list(string)

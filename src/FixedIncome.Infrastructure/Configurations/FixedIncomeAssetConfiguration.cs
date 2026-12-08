@@ -44,5 +44,7 @@ public class FixedIncomeAssetConfiguration : IEntityTypeConfiguration<FixedIncom
 
         builder.Property(a => a.MaturityDate)
             .HasColumnName("maturity_date");
+
+        builder.Property<uint>("xmin").IsRowVersion();
     }
 }

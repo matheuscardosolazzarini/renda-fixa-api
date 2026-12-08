@@ -68,6 +68,20 @@ consolidado que não bate com as parcelas é lido como erro do sistema.
 de emissão ou vencimento alteradas. Permitir isso tornaria retroativamente inválido um
 aporte que era válido no momento do registro. Nome, emissor e taxa seguem alteráveis.
 
+**Teto da taxa (RN-19)** — o limite inclusivo é 100 para `PreFixed`, 100 para `Ipca` e 500 para
+`Cdi`. Cadastro ou alteração acima do teto devolve 400. Títulos antigos acima do limite continuam
+legíveis em consultas e projeções; para alterá-los, a nova taxa precisa ficar dentro do teto,
+mesmo quando a requisição repete a taxa antiga.
+
+**Estouro numérico** — projeção por aporte ou por título, resumo da carteira e acumulado de
+indexador devolvem 400 com a mensagem de domínio quando o cálculo excede a faixa numérica.
+
+**Conflito de concorrência (409, RN-06)** — a API recusa a operação concorrente quando uma
+alteração de datas disputa com um aporte no mesmo título. Também pode ocorrer em dois aportes
+simultâneos no mesmo título, numa alteração simultânea a um aporte, em dois `PUT` simultâneos
+ou num `PUT` simultâneo a um `DELETE`. O front deve tratar o 409 repetindo a operação ou
+bloqueando o duplo clique.
+
 ## Indexadores e cotações
 
 As cotações vêm da API SGS do Banco Central: a série 12 (CDI, em % ao dia) e a série 433
@@ -521,6 +535,17 @@ o SDK, então o `dotnet ef` roda num contêiner do SDK que compartilha a rede do
 banco (`fixedincome-db`), onde o PostgreSQL responde em `localhost:5432`, a mesma conexão que o
 `appsettings.Development.json` já usa:
 
+As portas locais do PostgreSQL e da API ficam ligadas somente a `127.0.0.1`. O limite de escritas
+abrange `POST`, `PUT`, `PATCH` e `DELETE` (hoje não há rota `PATCH`): são 30 por minuto por IP por
+padrão, configuráveis por
+`RateLimiting:WritesPerMinute` (variável `RateLimiting__WritesPerMinute`). O Compose configura
+1000 para o uso local; zero, valor negativo ou não inteiro impede a API de subir. Ao atingir o
+limite, a resposta é 429 com `Retry-After`. Leituras e `/health` não têm limite. Atrás do ALB,
+`X-Forwarded-For` só é aceito de redes em `ForwardedHeaders:KnownNetworks` (na AWS, a CIDR da
+VPC). O `e2e/compose.yml` do front (`renda-fixa-web`) também precisa definir
+`RateLimiting__WritesPerMinute` com o limite adequado aos testes ponta a ponta.
+Um CIDR inválido em `ForwardedHeaders:KnownNetworks` impede a API de subir (exit code 1).
+
 ```bash
 docker run --rm --network container:fixedincome-db -v "${PWD}:/src" -w /src \
   mcr.microsoft.com/dotnet/sdk:8.0 \
@@ -547,6 +572,9 @@ O Swagger fica em `http://localhost:8080/swagger`.
 
 Requer .NET 8 SDK e Docker. O `global.json` fixa o SDK 8.0 (aceita 8.0.100 ou um 8.0.x mais novo):
 com só o SDK 9 ou 10 instalado, o `dotnet` recusa o projeto em vez de compilar com outra versão.
+Os `packages.lock.json` fixam as dependências; restaure em modo bloqueado com
+`dotnet restore --locked-mode`. Ao mudar pacotes, rode `dotnet restore` para atualizar e versione
+os arquivos de lock.
 
 ```bash
 docker compose up -d db
@@ -1043,7 +1071,7 @@ Os scripts `.sh` de `infra/aws/` são sempre chamados com `bash` e não dependem
 dotnet test
 ```
 
-975 testes, executados a cada push pelo GitHub Actions.
+1040 testes, executados a cada push pelo GitHub Actions.
 
 **Docker precisa estar em execução.** Os testes de repositório (`FixedIncome.Infrastructure.Tests`)
 e de ponta a ponta (`FixedIncome.Api.Tests`) rodam contra um PostgreSQL 16 real, subido pelo

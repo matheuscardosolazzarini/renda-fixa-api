@@ -113,6 +113,20 @@ Content-Type: application/json
   "maturityDate": "2027-06-01"
 }
 
+### Cadastro rejeitado: taxa CDI acima do teto de 500% (esperado: 400)
+POST {{FixedIncome.Api_HostAddress}}/api/assets
+Content-Type: application/json
+
+{
+  "name": "EXEMPLO-CDB taxa acima do teto",
+  "issuer": "Banco XYZ",
+  "assetType": "Cdb",
+  "indexType": "Cdi",
+  "rate": 500.000001,
+  "issueDate": "2026-06-01",
+  "maturityDate": "2027-06-01"
+}
+
 ### Registrar aporte no CDB em CDI
 # @name createCdiPosition
 POST {{FixedIncome.Api_HostAddress}}/api/positions

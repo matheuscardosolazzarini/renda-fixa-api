@@ -47,6 +47,23 @@ public class DeleteAssetUseCaseTests
     }
 
     [Fact]
+    public async Task Remocao_concorrente_retorna_409_com_mensagem_exata()
+    {
+        // Arrange
+        const string message = "O título foi alterado por outra requisição. Consulte-o de novo e repita a operação.";
+        var asset = CriarTitulo();
+        var assetRepository = new FixedIncomeAssetRepositoryStub(asset) { ConcurrencyConflict = true };
+        var useCase = new DeleteAssetUseCase(assetRepository, new PositionRepositoryStub(Enumerable.Empty<Position>()));
+
+        // Act
+        var response = await useCase.ExecuteAsync(asset.Id);
+
+        // Assert
+        Assert.Equal(409, response.StatusCode);
+        Assert.Equal(message, response.Message);
+    }
+
+    [Fact]
     public async Task Titulo_com_aportes_nao_e_removido_e_retorna_400()
     {
         // Arrange
@@ -74,6 +91,7 @@ public class DeleteAssetUseCaseTests
         }
 
         public FixedIncomeAsset? AssetRemovido { get; private set; }
+        public bool ConcurrencyConflict { get; init; }
 
         public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync() =>
             Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
@@ -86,6 +104,7 @@ public class DeleteAssetUseCaseTests
 
         public Task DeleteAsync(FixedIncomeAsset asset)
         {
+            if (ConcurrencyConflict) throw new FixedIncome.Application.Common.ConcurrencyConflictException();
             AssetRemovido = asset;
             return Task.CompletedTask;
         }
@@ -106,6 +125,6 @@ public class DeleteAssetUseCaseTests
 
         public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId) => Task.FromResult(_positions);
 
-        public Task AddAsync(Position position) => Task.CompletedTask;
+        public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }
 }

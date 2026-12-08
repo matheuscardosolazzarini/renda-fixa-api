@@ -4,7 +4,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
+using FixedIncome.Domain.ValueObjects;
 using FixedIncome.Infrastructure.Context;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FixedIncome.Api.Tests;
@@ -12,6 +14,65 @@ namespace FixedIncome.Api.Tests;
 [Collection("PostgreSQL")]
 public class PositionProjectionFlowTests(PostgreSqlFixture postgres) : ApiTestBase(postgres)
 {
+    [Theory]
+    [InlineData(16, 200)]
+    [InlineData(17, 400)]
+    public async Task Estouro_de_CDI_devolve_status_esperado_nas_tres_rotas_de_projecao(int businessDays, int expectedStatus)
+    {
+        // Arrange: SQL cru preserva o título legado acima do teto RN-19.
+        var assetId = Guid.NewGuid();
+        var positionId = Guid.NewGuid();
+        var applicationDate = new DateOnly(2026, 7, 6);
+        DateOnly referenceDate;
+
+        using (var scope = Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<FixedIncomeDbContext>();
+            var calendar = new BusinessDayCalendar(await context.Holidays.ToListAsync());
+            referenceDate = DataComDiasUteis(calendar, applicationDate, businessDays);
+
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO fixed_income_asset (id, name, issuer, asset_type, index_type, rate, issue_date, maturity_date)
+                VALUES ({assetId}, 'CDB legado', 'Banco X', 'Cdb', 'Cdi', 1000000, {applicationDate}, {new DateOnly(2030, 1, 1)});
+                """);
+            await context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO position (id, asset_id, invested_amount, application_date)
+                VALUES ({positionId}, {assetId}, 1000, {applicationDate});
+                """);
+
+            context.IndexRates.AddRange(calendar.BusinessDaysBetween(applicationDate, referenceDate)
+                .Select(day => new IndexRate(IndexType.Cdi, day, 0.05m)));
+            await context.SaveChangesAsync();
+        }
+
+        var suffix = $"?referenceDate={referenceDate:yyyy-MM-dd}";
+        var paths = new[]
+        {
+            $"/api/positions/{positionId}/projection{suffix}",
+            $"/api/portfolio/summary{suffix}",
+            $"/api/assets/{assetId}/projection{suffix}"
+        };
+
+        // Act
+        var responses = new List<HttpResponseMessage>();
+        foreach (var path in paths)
+        {
+            responses.Add(await Client.GetAsync(path));
+        }
+
+        // Assert
+        Assert.All(responses, response => Assert.Equal(expectedStatus, (int)response.StatusCode));
+        if (expectedStatus == 400)
+        {
+            foreach (var response in responses)
+            {
+                using var json = await ReadJsonAsync(response);
+                Assert.Equal("O fator de crescimento está fora do intervalo representável.",
+                    json.RootElement.GetProperty("message").GetString());
+            }
+        }
+    }
+
     [Fact]
     public async Task Fluxo_completo_cria_titulo_aporte_e_obtem_projecao_coerente()
     {
@@ -282,5 +343,22 @@ public class PositionProjectionFlowTests(PostgreSqlFixture postgres) : ApiTestBa
         using var positionJson = await ReadJsonAsync(positionResponse);
 
         return positionJson.RootElement.GetProperty("data").GetProperty("id").GetGuid();
+    }
+
+    private static DateOnly DataComDiasUteis(BusinessDayCalendar calendar, DateOnly from, int days)
+    {
+        var date = from;
+        var count = 0;
+        while (count < days)
+        {
+            if (calendar.IsBusinessDay(date))
+            {
+                count++;
+            }
+
+            date = date.AddDays(1);
+        }
+
+        return date;
     }
 }

@@ -5,10 +5,7 @@ using System.Text;
 
 namespace FixedIncome.Api.Tests;
 
-// B-01 e B-07: valores que o banco não guarda (numeric(18,6) e numeric(18,2)) devem voltar 400
-// com mensagem útil, nunca 500. O banco real impõe a precisão da coluna (um valor acima do limite
-// estoura ao gravar), então estes testes continuam provando que a recusa vem do domínio, antes de
-// tocar o banco.
+// RN-19, B-01 e B-07: valores fora das regras de domínio devem voltar 400 antes de tocar o banco.
 [Collection("PostgreSQL")]
 public class ColumnLimitsTests(PostgreSqlFixture postgres) : ApiTestBase(postgres)
 {
@@ -45,7 +42,9 @@ public class ColumnLimitsTests(PostgreSqlFixture postgres) : ApiTestBase(postgre
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Contains("Rate deve ser menor que 1000000000000", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal(
+            "Rate deve ser no máximo 100 para títulos indexados a PreFixed.",
+            json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -63,7 +62,9 @@ public class ColumnLimitsTests(PostgreSqlFixture postgres) : ApiTestBase(postgre
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Contains("Rate deve ser menor que 1000000000000", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal(
+            "Rate deve ser no máximo 100 para títulos indexados a PreFixed.",
+            json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]

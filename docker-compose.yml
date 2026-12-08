@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: fixedincome
       POSTGRES_PASSWORD: fixedincome
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - fixedincome-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -27,8 +27,10 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=fixedincome;Username=fixedincome;Password=fixedincome"
+      # Uso local e testes ponta a ponta do front; o padrão da API é 30.
+      RateLimiting__WritesPerMinute: "1000"
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
 volumes:
   fixedincome-db-data:
