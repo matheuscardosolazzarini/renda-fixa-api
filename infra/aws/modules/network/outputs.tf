@@ -3,6 +3,11 @@ output "vpc_id" {
   value       = aws_vpc.this.id
 }
 
+output "vpc_cidr" {
+  description = "CIDR da VPC, usado para confiar nos forwarded headers do ALB."
+  value       = var.vpc_cidr
+}
+
 output "public_subnet_ids" {
   description = "Ids das duas subnets públicas, em AZs diferentes."
   value       = aws_subnet.public[*].id

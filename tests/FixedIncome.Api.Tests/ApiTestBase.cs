@@ -15,6 +15,7 @@ public abstract class ApiTestBase : IDisposable
     private readonly WebApplicationFactory<Program> _factory;
     protected HttpClient Client { get; }
     protected IServiceProvider Services => _factory.Services;
+    protected HttpClient CreateClient() => _factory.CreateClient();
 
     protected ApiTestBase(PostgreSqlFixture postgres)
     {
@@ -34,6 +35,7 @@ public abstract class ApiTestBase : IDisposable
                 // O job de importação chama o Banco Central: nos testes fica desligado, para
                 // nenhum teste depender da internet.
                 builder.UseSetting("IndexRatesImport:Enabled", "false");
+                ConfigureTestSettings(builder);
 
                 builder.ConfigureServices(services =>
                 {
@@ -69,6 +71,10 @@ public abstract class ApiTestBase : IDisposable
     // (ex.: para provocar uma exceção e exercitar o middleware), sem duplicar a configuração
     // do WebApplicationFactory em cada classe de teste.
     protected virtual void ConfigureTestServices(IServiceCollection services)
+    {
+    }
+
+    protected virtual void ConfigureTestSettings(IWebHostBuilder builder)
     {
     }
 

@@ -880,6 +880,6 @@ public class GetPositionProjectionUseCaseTests
         public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId) =>
             Task.FromResult(Enumerable.Empty<Position>());
 
-        public Task AddAsync(Position position) => Task.CompletedTask;
+        public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }
 }

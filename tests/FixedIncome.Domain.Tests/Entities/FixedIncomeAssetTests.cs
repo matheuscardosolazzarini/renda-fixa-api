@@ -2,6 +2,8 @@ using System.Globalization;
 using FixedIncome.Domain.Common;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
+using FixedIncome.Domain.Tests.TestData;
+using FixedIncome.Domain.ValueObjects;
 
 namespace FixedIncome.Domain.Tests.Entities;
 
@@ -268,27 +270,136 @@ public class FixedIncomeAssetTests
         Assert.Throws<DomainException>(act);
     }
 
-    // B-01: Rate é numeric(18,6), então o maior valor aceito é 999999999999,999999.
     [Theory]
-    [InlineData("999999999999.999999")]
-    [InlineData("999999999999")]
-    public void Taxa_no_ultimo_valor_que_cabe_na_coluna_e_aceita(string rate)
+    [InlineData(IndexType.PreFixed, 100)]
+    [InlineData(IndexType.Ipca, 100)]
+    [InlineData(IndexType.Cdi, 500)]
+    public void Taxa_no_teto_do_indexador_e_aceita_no_cadastro(IndexType indexType, decimal rate)
     {
         // Arrange
-        var value = decimal.Parse(rate, CultureInfo.InvariantCulture);
-
         // Act
-        var asset = CriarAsset(IndexType.PreFixed, value);
+        var asset = CriarAsset(indexType, rate);
 
         // Assert
-        Assert.Equal(value, asset.Rate);
+        Assert.Equal(rate, asset.Rate);
+    }
+
+    [Theory]
+    [InlineData(IndexType.PreFixed, 100.000001)]
+    [InlineData(IndexType.Ipca, 100.000001)]
+    [InlineData(IndexType.Cdi, 500.000001)]
+    public void Taxa_acima_do_teto_do_indexador_e_rejeitada_no_cadastro(IndexType indexType, decimal rate)
+    {
+        // Arrange
+        Action act = () => CriarAsset(indexType, rate);
+
+        // Act
+        var exception = Assert.Throws<DomainException>(act);
+
+        // Assert
+        var teto = indexType == IndexType.Cdi ? "500" : "100";
+        Assert.Equal($"Rate deve ser no máximo {teto} para títulos indexados a {indexType}.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(IndexType.PreFixed, 100)]
+    [InlineData(IndexType.Ipca, 100)]
+    [InlineData(IndexType.Cdi, 500)]
+    public void Update_aceita_taxa_no_teto_do_indexador(IndexType indexType, decimal rate)
+    {
+        // Arrange
+        var asset = CriarAsset(indexType, 12m);
+
+        // Act
+        asset.Update(asset.Name, asset.Issuer, rate, asset.IssueDate, asset.MaturityDate, hasPositions: false);
+
+        // Assert
+        Assert.Equal(rate, asset.Rate);
+    }
+
+    [Theory]
+    [InlineData(IndexType.PreFixed, 100.000001)]
+    [InlineData(IndexType.Ipca, 100.000001)]
+    [InlineData(IndexType.Cdi, 500.000001)]
+    public void Update_rejeita_taxa_acima_do_teto_do_indexador(IndexType indexType, decimal rate)
+    {
+        // Arrange
+        var asset = CriarAsset(indexType, 12m);
+
+        // Act
+        Action act = () => asset.Update(asset.Name, asset.Issuer, rate, asset.IssueDate, asset.MaturityDate, hasPositions: false);
+        var exception = Assert.Throws<DomainException>(act);
+
+        // Assert
+        var teto = indexType == IndexType.Cdi ? "500" : "100";
+        Assert.Equal($"Rate deve ser no máximo {teto} para títulos indexados a {indexType}.", exception.Message);
+        Assert.Equal(12m, asset.Rate);
+    }
+
+    [Fact]
+    public void Taxa_acima_do_teto_e_com_mais_de_seis_casas_informa_primeiro_o_teto()
+    {
+        // Arrange
+        var rate = 100.0000001m;
+
+        // Act
+        Action act = () => CriarAsset(IndexType.PreFixed, rate);
+        var exception = Assert.Throws<DomainException>(act);
+
+        // Assert
+        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", exception.Message);
+    }
+
+    [Fact]
+    public void Titulo_materializado_acima_do_teto_continua_projetavel()
+    {
+        // Arrange
+        var issueDate = new DateOnly(2025, 1, 1);
+        var asset = CriarAssetMaterializado(IndexType.PreFixed, 101m, issueDate, issueDate.AddYears(2));
+        var position = new Position(asset, 100m, issueDate);
+        var calendar = TestMarket.Create().Calendar;
+        var referenceDate = calendar.BusinessDaysBetween(issueDate, asset.MaturityDate).Take(252).Last().AddDays(1);
+
+        // Act
+        var projection = position.Project(asset, referenceDate, TestMarket.Create());
+
+        // Assert
+        Assert.Equal(201m, projection.GrossAmount);
+    }
+
+    [Fact]
+    public void Update_de_titulo_materializado_acima_do_teto_rejeita_a_mesma_taxa()
+    {
+        // Arrange
+        var issueDate = new DateOnly(2025, 1, 1);
+        var asset = CriarAssetMaterializado(IndexType.PreFixed, 101m, issueDate, issueDate.AddYears(2));
+
+        // Act
+        Action act = () => asset.Update(asset.Name, asset.Issuer, asset.Rate, asset.IssueDate, asset.MaturityDate, false);
+        var exception = Assert.Throws<DomainException>(act);
+
+        // Assert
+        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", exception.Message);
+    }
+
+    private static FixedIncomeAsset CriarAssetMaterializado(IndexType indexType, decimal rate, DateOnly issueDate, DateOnly maturityDate)
+    {
+        var asset = (FixedIncomeAsset)Activator.CreateInstance(typeof(FixedIncomeAsset), nonPublic: true)!;
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.Name))!.SetValue(asset, "CDB Banco X");
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.Issuer))!.SetValue(asset, "Banco X");
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.AssetType))!.SetValue(asset, AssetType.Cdb);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.IndexType))!.SetValue(asset, indexType);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.Rate))!.SetValue(asset, rate);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.IssueDate))!.SetValue(asset, issueDate);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.MaturityDate))!.SetValue(asset, maturityDate);
+        return asset;
     }
 
     [Theory]
     [InlineData("1000000000000")]
     [InlineData("1000000000000.000001")]
     [InlineData("1000000000000000")]
-    public void Taxa_a_partir_de_1e12_e_rejeitada_citando_o_limite(string rate)
+    public void Taxa_a_partir_de_1e12_e_rejeitada_pelo_teto_da_RN_19(string rate)
     {
         // Arrange
         var value = decimal.Parse(rate, CultureInfo.InvariantCulture);
@@ -298,13 +409,13 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Rate deve ser menor que 1000000000000.", exception.Message);
+        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", exception.Message);
     }
 
     [Theory]
     [InlineData("1000000000000")]
     [InlineData("1000000000000000")]
-    public void Update_com_taxa_a_partir_de_1e12_e_rejeitado_e_nao_altera_o_titulo(string rate)
+    public void Update_com_taxa_acima_do_teto_da_RN_19_e_rejeitado_sem_alterar_o_titulo(string rate)
     {
         // Arrange
         var asset = CriarAsset(IndexType.PreFixed, 12m);
@@ -316,22 +427,22 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Rate deve ser menor que 1000000000000.", exception.Message);
+        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", exception.Message);
         Assert.Equal(12m, asset.Rate);
     }
 
     [Fact]
-    public void Update_com_taxa_no_ultimo_valor_que_cabe_na_coluna_e_aceito()
+    public void Update_com_taxa_no_teto_do_indexador_e_aceito()
     {
         // Arrange
         var asset = CriarAsset(IndexType.PreFixed, 12m);
 
         // Act
         asset.Update(
-            asset.Name, asset.Issuer, 999999999999.999999m, asset.IssueDate, asset.MaturityDate, hasPositions: false);
+            asset.Name, asset.Issuer, 100m, asset.IssueDate, asset.MaturityDate, hasPositions: false);
 
         // Assert
-        Assert.Equal(999999999999.999999m, asset.Rate);
+        Assert.Equal(100m, asset.Rate);
     }
 
     // B-07: Rate guarda 6 casas; mais que isso o banco arredondaria e a resposta ecoaria outro valor.

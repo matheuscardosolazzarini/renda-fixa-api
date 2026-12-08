@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Restore reprodutível, pista da auditoria de 06/12/2026. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+</Project>

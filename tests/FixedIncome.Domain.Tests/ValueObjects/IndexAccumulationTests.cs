@@ -1,4 +1,5 @@
 using FixedIncome.Domain.ValueObjects;
+using FixedIncome.Domain.Common;
 
 namespace FixedIncome.Domain.Tests.ValueObjects;
 
@@ -6,6 +7,60 @@ namespace FixedIncome.Domain.Tests.ValueObjects;
 // docs/SPEC-F12-EXECUCAO.md, calculados à mão com truncamento em 16 casas a cada dia.
 public class IndexAccumulationTests
 {
+    [Fact]
+    public void CDI_acumulado_com_42_dias_no_limite_retorna_o_fator_exato()
+    {
+        // Arrange
+        var rates = Enumerable.Repeat(20m, 42);
+
+        // Act
+        var factor = IndexAccumulation.CdiFactor(rates, 500m);
+
+        // Assert
+        Assert.Equal(4_398_046_511_104m, factor);
+    }
+
+    [Fact]
+    public void CDI_acumulado_que_ultrapassa_o_limite_lanca_excecao_de_dominio()
+    {
+        // Arrange
+        var rates = Enumerable.Repeat(20m, 43);
+
+        // Act
+        Action act = () => IndexAccumulation.CdiFactor(rates, 500m);
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+    }
+
+    [Fact]
+    public void CDI_com_taxa_no_teto_e_11895_dias_uteis_ainda_cabe()
+    {
+        // Arrange
+        var rates = Enumerable.Repeat(0.05m, 11_895);
+
+        // Act
+        var factor = IndexAccumulation.CdiFactor(rates, 500m);
+
+        // Assert
+        Assert.True(factor > 7_000_000_000_000m);
+    }
+
+    [Fact]
+    public void CDI_com_taxa_no_teto_e_11896_dias_uteis_estoura_com_excecao_de_dominio()
+    {
+        // Arrange
+        var rates = Enumerable.Repeat(0.05m, 11_896);
+
+        // Act
+        Action act = () => IndexAccumulation.CdiFactor(rates, 500m);
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+    }
+
     [Fact]
     public void Sem_nenhuma_taxa_diaria_o_fator_e_um()
     {

@@ -114,6 +114,43 @@ public class SwaggerContractTests(PostgreSqlFixture postgres) : ApiTestBase(post
         Assert.Equal(["positions"], NullableProperties(schemas.GetProperty("AssetProjectionResponse")));
     }
 
+    [Fact]
+    public async Task Swagger_documenta_429_em_todas_as_escritas_e_409_nas_rotas_com_conflito_sem_alterar_leituras()
+    {
+        // Arrange
+        var response = await Client.GetAsync("/swagger/v1/swagger.json");
+
+        // Act
+        using var json = await ReadJsonAsync(response);
+        var paths = json.RootElement.GetProperty("paths");
+        var writeOperations = paths.EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject()
+                .Where(operation => operation.Name is "post" or "put" or "delete")
+                .Select(operation => (Path: path.Name, Method: operation.Name, Operation: operation.Value)))
+            .ToArray();
+        var getOperations = paths.EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject()
+                .Where(operation => operation.Name == "get")
+                .Select(operation => operation.Value))
+            .ToArray();
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotEmpty(writeOperations);
+        Assert.All(writeOperations, operation =>
+            Assert.True(operation.Operation.GetProperty("responses").TryGetProperty("429", out _),
+                $"{operation.Method.ToUpperInvariant()} {operation.Path} não documenta 429."));
+        Assert.All(getOperations, operation =>
+            Assert.False(operation.GetProperty("responses").TryGetProperty("429", out _)));
+
+        Assert.True(paths.GetProperty("/api/Assets/{id}").GetProperty("put")
+            .GetProperty("responses").TryGetProperty("409", out _));
+        Assert.True(paths.GetProperty("/api/Assets/{id}").GetProperty("delete")
+            .GetProperty("responses").TryGetProperty("409", out _));
+        Assert.True(paths.GetProperty("/api/Positions").GetProperty("post")
+            .GetProperty("responses").TryGetProperty("409", out _));
+    }
+
     private static string[] NullableProperties(JsonElement schema) =>
         schema.GetProperty("properties").EnumerateObject()
             .Where(p => p.Value.TryGetProperty("nullable", out var nullable) && nullable.GetBoolean())

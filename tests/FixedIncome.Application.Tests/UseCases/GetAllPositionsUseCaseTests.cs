@@ -57,6 +57,6 @@ public class GetAllPositionsUseCaseTests
 
         public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId) => Task.FromResult(_positions);
 
-        public Task AddAsync(Position position) => Task.CompletedTask;
+        public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }
 }

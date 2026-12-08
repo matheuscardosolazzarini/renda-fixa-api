@@ -1,10 +1,51 @@
 using FixedIncome.Domain.Enums;
+using FixedIncome.Domain.Common;
 using FixedIncome.Domain.ValueObjects;
 
 namespace FixedIncome.Domain.Tests.ValueObjects;
 
 public class PortfolioSummaryTests
 {
+    [Fact]
+    public void Consolidado_cuja_soma_dos_brutos_e_decimal_maximo_e_aceito()
+    {
+        // Arrange
+        var maximum = decimal.MaxValue;
+        const decimal powerOf95 = 39_614_081_257_132_168_796_771_975_168m;
+        var first = CriarProjecao(0m, powerOf95, 0m, powerOf95);
+        var second = CriarProjecao(0m, maximum - first.GrossAmount, 0m, maximum - first.NetAmount);
+        var positions = new[]
+        {
+            (first, Guid.NewGuid(), AssetType.Lca),
+            (second, Guid.NewGuid(), AssetType.Lca)
+        };
+
+        // Act
+        var summary = PortfolioSummary.Create(positions);
+
+        // Assert
+        Assert.Equal(decimal.MaxValue, summary.TotalGrossAmount);
+    }
+
+    [Fact]
+    public void Consolidado_cuja_soma_ultrapassa_decimal_maximo_lanca_excecao_de_dominio()
+    {
+        // Arrange
+        const decimal amount = 39_614_081_257_132_168_796_771_975_168m;
+        var positions = new[]
+        {
+            (CriarProjecao(0m, amount, 0m, amount), Guid.NewGuid(), AssetType.Lca),
+            (CriarProjecao(0m, amount, 0m, amount), Guid.NewGuid(), AssetType.Lca)
+        };
+
+        // Act
+        Action act = () => PortfolioSummary.Create(positions);
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+    }
+
     [Fact]
     public void Colecao_vazia_produz_resumo_zerado_sem_lancar_excecao()
     {

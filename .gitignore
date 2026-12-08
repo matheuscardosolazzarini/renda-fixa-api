@@ -506,3 +506,9 @@ StrykerOutput/
 !infra/aws/environments/*.tfvars
 *.tfplan
 infra/aws/floci_override.tf
+
+# Tarefa atual repassada ao Codex
+.claude/codex/
+
+# Configuração local do Claude Code, por máquina (auditoria de 06/12/2026)
+.claude/settings.local.json

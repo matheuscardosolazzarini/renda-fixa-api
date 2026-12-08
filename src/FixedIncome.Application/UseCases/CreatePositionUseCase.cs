@@ -46,9 +46,13 @@ public class CreatePositionUseCase : ICreatePositionUseCase
             var calendar = new BusinessDayCalendar(await _holidayRepository.GetAllAsync());
             calendar.EnsureCovers(request.ApplicationDate, "Data de aporte");
 
-            await _positionRepository.AddAsync(position);
+            await _positionRepository.AddAsync(position, asset);
 
             return ApiResponse<PositionResponse>.Created(PositionResponse.FromEntity(position));
+        }
+        catch (ConcurrencyConflictException ex)
+        {
+            return ApiResponse<PositionResponse>.Conflict(ex.Message);
         }
         catch (DomainException ex)
         {

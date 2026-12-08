@@ -141,6 +141,29 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         Assert.Equal("Só há cotação para CDI e IPCA.", json.RootElement.GetProperty("message").GetString());
     }
 
+    [Fact]
+    public async Task Acumulado_de_ipca_com_produto_estourado_retorna_400_com_mensagem_de_dominio()
+    {
+        // Arrange: quinze fatores mensais de 101 excedem decimal durante o produtório.
+        using (var scope = Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<FixedIncomeDbContext>();
+            context.IndexRates.AddRange(Enumerable.Range(0, 15).Select(offset =>
+                new IndexRate(IndexType.Ipca, new DateOnly(2025, 1, 1).AddMonths(offset), 10_000m)));
+            await context.SaveChangesAsync();
+        }
+
+        // Act
+        var response = await Client.GetAsync("/api/indexes/Ipca/accumulated?from=2025-01-01&to=2026-03-01");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var json = await ReadJsonAsync(response);
+        Assert.Equal(
+            "O fator de crescimento está fora do intervalo representável.",
+            json.RootElement.GetProperty("message").GetString());
+    }
+
     private async Task SemearCdiDeSetembroAsync()
     {
         var days = new (int Day, decimal Value)[]

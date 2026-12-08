@@ -6,9 +6,11 @@ namespace FixedIncome.Domain.Entities;
 
 public class FixedIncomeAsset : BaseEntity
 {
-    // Limites da coluna rate, numeric(18,6): 12 dígitos inteiros e 6 casas decimais. Validar aqui
-    // evita que o banco estoure (500) ou arredonde em silêncio um valor que a resposta ecoaria.
-    public const decimal RateLimit = 1_000_000_000_000m;
+    // RN-19: teto de negócio inclusivo por indexador, bem abaixo do limite da coluna rate,
+    // numeric(18,6), que continua como trava técnica no banco.
+    public const decimal PreFixedRateLimit = 100m;
+    public const decimal IpcaRateLimit = 100m;
+    public const decimal CdiRateLimit = 500m;
     public const int RateDecimalPlaces = 6;
 
     // Stryker disable once String : valor inicial sempre sobrescrito pelo construtor público e, na materialização do EF, pela coluna name (IsRequired); não é observável
@@ -30,7 +32,7 @@ public class FixedIncomeAsset : BaseEntity
         DateOnly issueDate,
         DateOnly maturityDate)
     {
-        EnsureValid(name, issuer, rate, issueDate, maturityDate);
+        EnsureValid(name, issuer, indexType, rate, issueDate, maturityDate);
 
         Name = name;
         Issuer = issuer;
@@ -65,7 +67,7 @@ public class FixedIncomeAsset : BaseEntity
             throw new DomainException("Não é possível alterar IssueDate ou MaturityDate de um título com aportes.");
         }
 
-        EnsureValid(name, issuer, rate, issueDate, maturityDate);
+        EnsureValid(name, issuer, IndexType, rate, issueDate, maturityDate);
 
         Name = name;
         Issuer = issuer;
@@ -74,7 +76,13 @@ public class FixedIncomeAsset : BaseEntity
         MaturityDate = maturityDate;
     }
 
-    private static void EnsureValid(string name, string issuer, decimal rate, DateOnly issueDate, DateOnly maturityDate)
+    private static void EnsureValid(
+        string name,
+        string issuer,
+        IndexType indexType,
+        decimal rate,
+        DateOnly issueDate,
+        DateOnly maturityDate)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 120)
         {
@@ -91,10 +99,19 @@ public class FixedIncomeAsset : BaseEntity
             throw new DomainException("Rate deve ser maior que zero.");
         }
 
-        if (rate >= RateLimit)
+        var rateLimit = indexType switch
         {
-            // Stryker disable once String : RateLimit tem escala 0 (1_000_000_000_000m), então ToString("0") e ToString("") (formato geral) produzem o mesmo texto
-            throw new DomainException($"Rate deve ser menor que {RateLimit.ToString("0", CultureInfo.InvariantCulture)}.");
+            IndexType.PreFixed => PreFixedRateLimit,
+            IndexType.Ipca => IpcaRateLimit,
+            IndexType.Cdi => CdiRateLimit,
+            // IndexType invÃ¡lido Ã© recusado pela API; o domÃ­nio nÃ£o inventa teto para ele.
+            _ => (decimal?)null
+        };
+
+        if (rateLimit.HasValue && rate > rateLimit.Value)
+        {
+            throw new DomainException(
+                $"Rate deve ser no máximo {rateLimit.Value.ToString("0", CultureInfo.InvariantCulture)} para títulos indexados a {indexType}.");
         }
 
         if (decimal.Round(rate, RateDecimalPlaces) != rate)

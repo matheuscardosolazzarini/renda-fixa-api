@@ -37,6 +37,7 @@ module "app" {
 
   name                   = local.name
   vpc_id                 = module.network.vpc_id
+  vpc_cidr               = module.network.vpc_cidr
   subnet_ids             = module.network.public_subnet_ids
   alb_security_group_id  = module.network.alb_security_group_id
   task_security_group_id = module.network.task_security_group_id

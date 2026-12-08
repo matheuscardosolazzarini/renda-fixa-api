@@ -8,6 +8,7 @@ namespace FixedIncome.Domain.Common;
 // exatamente 1,10 e 1,21.
 public static class DecimalMath
 {
+    internal const string OverflowMessage = "O fator de crescimento está fora do intervalo representável.";
     private const decimal Ln2 = 0.6931471805599453094172321215m;
     private const decimal E = 2.7182818284590452353602874714m;
 
@@ -35,7 +36,7 @@ public static class DecimalMath
         }
         catch (Exception ex) when (ex is OverflowException or DivideByZeroException)
         {
-            throw new DomainException("O fator de crescimento está fora do intervalo representável.");
+            throw new DomainException(OverflowMessage);
         }
     }
 

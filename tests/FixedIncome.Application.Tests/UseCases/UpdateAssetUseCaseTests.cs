@@ -8,10 +8,10 @@ namespace FixedIncome.Application.Tests.UseCases;
 
 public class UpdateAssetUseCaseTests
 {
-    private static FixedIncomeAsset CriarTitulo()
+    private static FixedIncomeAsset CriarTitulo(IndexType indexType = IndexType.PreFixed)
     {
         return new FixedIncomeAsset(
-            "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m,
+            "CDB Banco X", "Banco X", AssetType.Cdb, indexType, 12m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
     }
 
@@ -53,6 +53,24 @@ public class UpdateAssetUseCaseTests
     }
 
     [Fact]
+    public async Task Alteracao_concorrente_retorna_409_com_mensagem_exata()
+    {
+        // Arrange
+        const string message = "O título foi alterado por outra requisição. Consulte-o de novo e repita a operação.";
+        var asset = CriarTitulo();
+        var assetRepository = new FixedIncomeAssetRepositoryStub(asset) { ConcurrencyConflict = true };
+        var useCase = new UpdateAssetUseCase(assetRepository, new PositionRepositoryStub(Enumerable.Empty<Position>()));
+        var request = new UpdateAssetRequest("Novo", asset.Issuer, asset.Rate, asset.IssueDate, asset.MaturityDate);
+
+        // Act
+        var response = await useCase.ExecuteAsync(asset.Id, request);
+
+        // Assert
+        Assert.Equal(409, response.StatusCode);
+        Assert.Equal(message, response.Message);
+    }
+
+    [Fact]
     public async Task Titulo_com_aportes_rejeita_alteracao_de_data_e_retorna_400()
     {
         // Arrange
@@ -90,23 +108,45 @@ public class UpdateAssetUseCaseTests
         Assert.Equal(400, response.StatusCode);
     }
 
-    // B-01: rate numeric(18,6) aceita até 999999999999,999999.
-    [Fact]
-    public async Task Taxa_no_ultimo_valor_que_cabe_na_coluna_atualiza_e_retorna_200()
+    [Theory]
+    [InlineData(IndexType.PreFixed, 100)]
+    [InlineData(IndexType.Ipca, 100)]
+    [InlineData(IndexType.Cdi, 500)]
+    public async Task Taxa_no_teto_do_indexador_atualiza_e_retorna_200(IndexType indexType, decimal rate)
     {
         // Arrange
-        var asset = CriarTitulo();
+        var asset = CriarTitulo(indexType);
         var assetRepository = new FixedIncomeAssetRepositoryStub(asset);
         var useCase = new UpdateAssetUseCase(assetRepository, new PositionRepositoryStub(Enumerable.Empty<Position>()));
         var request = new UpdateAssetRequest(
-            asset.Name, asset.Issuer, 999999999999.999999m, asset.IssueDate, asset.MaturityDate);
+            asset.Name, asset.Issuer, rate, asset.IssueDate, asset.MaturityDate);
 
         // Act
         var response = await useCase.ExecuteAsync(asset.Id, request);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
-        Assert.Equal(999999999999.999999m, response.Data!.Rate);
+        Assert.Equal(rate, response.Data!.Rate);
+    }
+
+    [Theory]
+    [InlineData(IndexType.PreFixed, 100.000001)]
+    [InlineData(IndexType.Ipca, 100.000001)]
+    [InlineData(IndexType.Cdi, 500.000001)]
+    public async Task Taxa_acima_do_teto_do_indexador_retorna_400_sem_gravar(IndexType indexType, decimal rate)
+    {
+        // Arrange
+        var asset = CriarTitulo(indexType);
+        var assetRepository = new FixedIncomeAssetRepositoryStub(asset);
+        var useCase = new UpdateAssetUseCase(assetRepository, new PositionRepositoryStub(Enumerable.Empty<Position>()));
+        var request = new UpdateAssetRequest(asset.Name, asset.Issuer, rate, asset.IssueDate, asset.MaturityDate);
+
+        // Act
+        var response = await useCase.ExecuteAsync(asset.Id, request);
+
+        // Assert
+        Assert.Equal(400, response.StatusCode);
+        Assert.Null(assetRepository.AssetAtualizado);
     }
 
     [Theory]
@@ -126,7 +166,7 @@ public class UpdateAssetUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Rate deve ser menor que 1000000000000.", response.Message);
+        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", response.Message);
         Assert.Null(assetRepository.AssetAtualizado);
     }
 
@@ -160,6 +200,7 @@ public class UpdateAssetUseCaseTests
         }
 
         public FixedIncomeAsset? AssetAtualizado { get; private set; }
+        public bool ConcurrencyConflict { get; init; }
 
         public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync() =>
             Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
@@ -170,6 +211,7 @@ public class UpdateAssetUseCaseTests
 
         public Task UpdateAsync(FixedIncomeAsset asset)
         {
+            if (ConcurrencyConflict) throw new FixedIncome.Application.Common.ConcurrencyConflictException();
             AssetAtualizado = asset;
             return Task.CompletedTask;
         }
@@ -192,6 +234,6 @@ public class UpdateAssetUseCaseTests
 
         public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId) => Task.FromResult(_positions);
 
-        public Task AddAsync(Position position) => Task.CompletedTask;
+        public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }
 }

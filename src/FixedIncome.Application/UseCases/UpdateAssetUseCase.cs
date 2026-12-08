@@ -51,5 +51,9 @@ public class UpdateAssetUseCase : IUpdateAssetUseCase
         {
             return ApiResponse<AssetResponse>.BadRequest(ex.Message);
         }
+        catch (ConcurrencyConflictException ex)
+        {
+            return ApiResponse<AssetResponse>.Conflict(ex.Message);
+        }
     }
 }

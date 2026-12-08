@@ -32,6 +32,7 @@ public class CreatePositionUseCaseTests
         // Assert
         Assert.Equal(201, response.StatusCode);
         Assert.NotNull(positionRepository.PositionAdicionada);
+        Assert.Same(asset, positionRepository.AssetAdicionado);
         Assert.Equal(asset.Id, response.Data!.AssetId);
     }
 
@@ -185,6 +186,24 @@ public class CreatePositionUseCaseTests
         Assert.Null(positionRepository.PositionAdicionada);
     }
 
+    [Fact]
+    public async Task Disputa_de_concorrencia_retorna_409_com_mensagem_e_nao_altera_a_operacao()
+    {
+        // Arrange
+        const string message = "O título foi alterado por outra requisição. Consulte-o de novo e repita a operação.";
+        var asset = CriarTitulo();
+        var positionRepository = new PositionRepositoryStub { ConcurrencyConflict = true };
+        var useCase = new CreatePositionUseCase(positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()));
+
+        // Act
+        var response = await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
+
+        // Assert
+        Assert.Equal(409, response.StatusCode);
+        Assert.Equal(message, response.Message);
+        Assert.Same(asset, positionRepository.AssetAdicionado);
+    }
+
     // B-07
     [Fact]
     public async Task Aporte_com_mais_de_duas_casas_decimais_retorna_400_e_nao_grava()
@@ -241,6 +260,8 @@ public class CreatePositionUseCaseTests
     private sealed class PositionRepositoryStub : IPositionRepository
     {
         public Position? PositionAdicionada { get; private set; }
+        public FixedIncomeAsset? AssetAdicionado { get; private set; }
+        public bool ConcurrencyConflict { get; init; }
 
         public Task<IEnumerable<Position>> GetAllAsync() => Task.FromResult(Enumerable.Empty<Position>());
 
@@ -249,9 +270,14 @@ public class CreatePositionUseCaseTests
         public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId) =>
             Task.FromResult(Enumerable.Empty<Position>());
 
-        public Task AddAsync(Position position)
+        public Task AddAsync(Position position, FixedIncomeAsset asset)
         {
             PositionAdicionada = position;
+            AssetAdicionado = asset;
+            if (ConcurrencyConflict)
+            {
+                throw new FixedIncome.Application.Common.ConcurrencyConflictException();
+            }
             return Task.CompletedTask;
         }
     }

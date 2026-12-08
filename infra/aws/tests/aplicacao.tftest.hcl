@@ -30,6 +30,7 @@ variables {
   desired_count          = 0
   expires_at             = "2026-11-19T18:00:00Z"
   db_address             = "banco.exemplo.us-east-1.rds.amazonaws.com"
+  vpc_cidr               = "10.20.0.0/16"
   db_port                = 5432
   db_name                = "fixedincome"
   db_username            = "fixedincome"
@@ -212,6 +213,14 @@ run "api_roda_em_producao_na_porta_8080" {
   assert {
     condition     = jsondecode(aws_ecs_task_definition.api.container_definitions)[0].portMappings[0].containerPort == 8080
     error_message = "a API deve expor a porta 8080"
+  }
+
+  assert {
+    condition = length([
+      for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment :
+      e if e.name == "ForwardedHeaders__KnownNetworks__0" && e.value == "10.20.0.0/16"
+    ]) == 1
+    error_message = "a API deve confiar no CIDR da VPC para forwarded headers"
   }
 }
 

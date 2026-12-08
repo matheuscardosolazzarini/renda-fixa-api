@@ -22,7 +22,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         Context.FixedIncomeAssets.Add(asset);
         await Context.SaveChangesAsync();
         var position = new Position(asset, 1_000m, new DateOnly(2025, 6, 1));
-        await new PositionRepository(Context).AddAsync(position);
+        await new PositionRepository(Context).AddAsync(position, asset);
         using var contextoDeLeitura = CriarContexto();
 
         // Act
@@ -43,7 +43,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         Context.FixedIncomeAssets.AddRange(assetComAporte, assetSemAporte);
         await Context.SaveChangesAsync();
         var position = new Position(assetComAporte, 1_000m, new DateOnly(2025, 6, 1));
-        await new PositionRepository(Context).AddAsync(position);
+        await new PositionRepository(Context).AddAsync(position, assetComAporte);
         using var contextoDeLeitura = CriarContexto();
 
         // Act
@@ -84,10 +84,10 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         var positionAntiga = new Position(asset, 1_000m, new DateOnly(2025, 1, 10));
         var positionRecente = new Position(asset, 1_000m, new DateOnly(2025, 6, 1));
         var positionIntermediaria = new Position(asset, 1_000m, new DateOnly(2025, 3, 15));
-        await repositoryDeEscrita.AddAsync(positionAntiga);
-        await repositoryDeEscrita.AddAsync(positionRecente);
-        await repositoryDeEscrita.AddAsync(new Position(outroAsset, 1_000m, new DateOnly(2025, 4, 1)));
-        await repositoryDeEscrita.AddAsync(positionIntermediaria);
+        await repositoryDeEscrita.AddAsync(positionAntiga, asset);
+        await repositoryDeEscrita.AddAsync(positionRecente, asset);
+        await repositoryDeEscrita.AddAsync(new Position(outroAsset, 1_000m, new DateOnly(2025, 4, 1)), outroAsset);
+        await repositoryDeEscrita.AddAsync(positionIntermediaria, asset);
         using var contextoDeLeitura = CriarContexto();
 
         // Act
@@ -110,9 +110,9 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         var positionAntiga = new Position(asset, 1_000m, new DateOnly(2025, 1, 10));
         var positionRecente = new Position(asset, 1_000m, new DateOnly(2025, 6, 1));
         var positionIntermediaria = new Position(asset, 1_000m, new DateOnly(2025, 3, 15));
-        await repositoryDeEscrita.AddAsync(positionAntiga);
-        await repositoryDeEscrita.AddAsync(positionRecente);
-        await repositoryDeEscrita.AddAsync(positionIntermediaria);
+        await repositoryDeEscrita.AddAsync(positionAntiga, asset);
+        await repositoryDeEscrita.AddAsync(positionRecente, asset);
+        await repositoryDeEscrita.AddAsync(positionIntermediaria, asset);
         using var contextoDeLeitura = CriarContexto();
 
         // Act
@@ -131,10 +131,11 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         // O título nunca é gravado: a Position só guarda o AssetId, e o banco não encontra o pai.
         var tituloNaoPersistido = CriarTitulo();
         var position = new Position(tituloNaoPersistido, 1_000m, new DateOnly(2025, 6, 1));
-        var repository = new PositionRepository(Context);
 
         // Act
-        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => repository.AddAsync(position));
+        // Grava diretamente pelo contexto para provar que a chave estrangeira do banco rejeita o aporte.
+        Context.Positions.Add(position);
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => Context.SaveChangesAsync());
 
         // Assert
         var postgres = Assert.IsType<PostgresException>(exception.InnerException);
@@ -151,7 +152,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         var asset = CriarTitulo();
         Context.FixedIncomeAssets.Add(asset);
         await Context.SaveChangesAsync();
-        await new PositionRepository(Context).AddAsync(new Position(asset, 1_000m, new DateOnly(2025, 6, 1)));
+        await new PositionRepository(Context).AddAsync(new Position(asset, 1_000m, new DateOnly(2025, 6, 1)), asset);
 
         using var contextoDeRemocao = CriarContexto();
         var repositoryDeRemocao = new FixedIncomeAssetRepository(contextoDeRemocao);
@@ -178,7 +179,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         Context.FixedIncomeAssets.Add(asset);
         await Context.SaveChangesAsync();
         var position = new Position(asset, valor, new DateOnly(2025, 2, 28));
-        await new PositionRepository(Context).AddAsync(position);
+        await new PositionRepository(Context).AddAsync(position, asset);
         using var contextoDeLeitura = CriarContexto();
 
         // Act
@@ -199,7 +200,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         Context.FixedIncomeAssets.Add(asset);
         await Context.SaveChangesAsync();
         var position = new Position(asset, 9_999_999_999_999_999.99m, new DateOnly(2025, 2, 28));
-        await new PositionRepository(Context).AddAsync(position);
+        await new PositionRepository(Context).AddAsync(position, asset);
         using var contextoDeLeitura = CriarContexto();
 
         // Act

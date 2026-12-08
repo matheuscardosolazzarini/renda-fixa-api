@@ -226,4 +226,55 @@ public class IndexAccumulationIpcaTests
         Assert.Equal(0.32m, result.AccumulatedPercentage);
         Assert.Equal(new DateOnly(2019, 1, 20), result.EffectiveTo);
     }
+
+    [Fact]
+    public void Ipca_com_produto_que_cabe_e_to_percentage_representavel_devolve_percentual()
+    {
+        // Arrange: 101^13 cabe, e (101^13 - 1) * 100 também cabe em decimal.
+        var rates = Enumerable.Range(0, 13)
+            .Select(offset => Ipca(new DateOnly(2025, 1, 1).AddMonths(offset).ToString("yyyy-MM-dd"), 10_000m))
+            .ToArray();
+        var market = Create(rates);
+        var expected = 11_380_932_804_332_894_178_678_130_000m;
+
+        // Act
+        var result = IndexAccumulation.Ipca(market, new DateOnly(2025, 1, 1), new DateOnly(2026, 1, 1));
+
+        // Assert
+        Assert.Equal(expected, result.AccumulatedPercentage);
+    }
+
+    [Fact]
+    public void Ipca_com_produto_acima_do_decimal_lanca_domain_exception()
+    {
+        // Arrange: 101^15 excede decimal.MaxValue durante o produtório.
+        var rates = Enumerable.Range(0, 15)
+            .Select(offset => Ipca(new DateOnly(2025, 1, 1).AddMonths(offset).ToString("yyyy-MM-dd"), 10_000m))
+            .ToArray();
+        var market = Create(rates);
+
+        // Act
+        Action act = () => IndexAccumulation.Ipca(market, new DateOnly(2025, 1, 1), new DateOnly(2026, 3, 1));
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+    }
+
+    [Fact]
+    public void Ipca_com_produto_representavel_mas_percentual_estourado_lanca_domain_exception()
+    {
+        // Arrange: 101^14 cabe em decimal, mas (fator - 1) * 100 não.
+        var rates = Enumerable.Range(0, 14)
+            .Select(offset => Ipca(new DateOnly(2025, 1, 1).AddMonths(offset).ToString("yyyy-MM-dd"), 10_000m))
+            .ToArray();
+        var market = Create(rates);
+
+        // Act
+        Action act = () => IndexAccumulation.Ipca(market, new DateOnly(2025, 1, 1), new DateOnly(2026, 2, 1));
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+    }
 }

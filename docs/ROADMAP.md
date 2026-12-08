@@ -1,10 +1,10 @@
 # Roadmap v2 — renda-fixa-api
 
-Atualizado em 27/11/2026.
+Atualizado em 07/12/2026.
 
 ## Objetivo
 
-A v1 (F1 a F6) entregou a API com taxas fixas no `appsettings.json`. A v2 dá o próximo passo: o sistema passa a usar dados de mercado reais, publica sozinho uma imagem testada e ganha testes que provam que os cálculos estão certos. A numeração continua a da v1. A ordem é F7, depois F8, depois F9. A F10 é opcional. A F11 (nuvem na AWS) vem depois da F9 e não depende da F10. A F12 (contrato v2 para o front) também depende só da F9, e a F13 (contrato v3) depende da F12.
+A v1 (F1 a F6) entregou a API com taxas fixas no `appsettings.json`. A v2 dá o próximo passo: o sistema passa a usar dados de mercado reais, publica sozinho uma imagem testada e ganha testes que provam que os cálculos estão certos. A numeração continua a da v1. A ordem é F7, depois F8, depois F9. A F10 é opcional. A F11 (nuvem na AWS) vem depois da F9 e não depende da F10. A F12 (contrato v2 para o front) também depende só da F9, a F13 (contrato v3) depende da F12 e a F14 (endurecimento pós-auditoria) depende da F13.
 
 Como usar este roadmap:
 
@@ -14,7 +14,7 @@ Como usar este roadmap:
 
 ## Como executar uma fase
 
-No Claude Code, rode `/executar-fase F7` (ou F8, F9, F10, F11, F12, F13). O comando, em `.claude/commands/executar-fase.md`, coordena quatro agentes de `.claude/agents/`:
+No Claude Code, rode `/executar-fase F7` (ou F8, F9, F10, F11, F12, F13, F14). Para o Codex implementar no lugar do agente `implementador`, use `/executar-fase-codex` com a mesma fase. O comando, em `.claude/commands/executar-fase.md`, coordena quatro agentes de `.claude/agents/`:
 
 | Agente | Papel |
 |---|---|
@@ -42,7 +42,9 @@ flowchart TD
     F9 -- "integração no CI e mutation score do Domain ≥ 80%" --> F10
     F9 --> F11
     F9 --> F12
+    F14["<b>F14 · Endurecimento pós-auditoria</b><br/>teto de taxa, RN-06 sob concorrência e limite de escritas"]
     F12 --> F13
+    F13 --> F14
     style F10 stroke-dasharray: 5 5
 ```
 
@@ -276,6 +278,19 @@ Ao vivo (só marcados com evidência):
 - [ ] Custo bruto das subidas conferido no Cost Explorer e registrado
 - [ ] A conta continua no Free account plan ao fim da fase
 
+### Pendências da auditoria de segurança (06/12/2026)
+
+Pistas da auditoria que dependem da AWS e ficaram fora da F14 (decisão de 07/12/2026). Entram junto
+com a validação ao vivo da F11. Relatório em `security-audits/renda-fixa-api/run-1`, fora do
+repositório.
+
+- [ ] **Deploy por digest (pista 4).** O deploy pega a imagem do GHCR pela tag SHA, que pode ser
+  sobrescrita, e o `release.yml` publica a tag antes do smoke passar. Implantar pelo digest e
+  publicar só depois do smoke.
+- [ ] **Usuário próprio no RDS.** A API usa o usuário master; criar um usuário só com as permissões
+  de que ela precisa.
+- [ ] **SSL na conexão com o RDS.** Usar `SSL Mode=VerifyFull` com o certificado da AWS.
+
 ## F12 — Contrato v2 para o front
 
 Decisão de 26/11/2026: o front `renda-fixa-web` foi redesenhado para um público leigo e passou a
@@ -389,6 +404,68 @@ Riscos da triagem do `docs/QA-F13.md`, todos de severidade baixa e nenhum bloque
 - [ ] **Zero em duas formas (risco 2).** `netYield` zero sai `0.00` nos itens e `totalNetYield` sai `0` com carteira vazia ou título sem aporte, como `taxAmount` e `iofAmount` já saíam antes da fase. QA: A08, A14, B00.
 - [ ] **Consolidado mais pesado (risco 3).** Com `byAsset` e os campos novos, a resposta de 907 itens cresce 23% e o tempo sobe de 8% a 12% contra a `main`; agrava o risco 11 da F12 sem mudar a ordem de grandeza. QA: B04.
 
+## F14 — Endurecimento pós-auditoria
+
+Decisão de 07/12/2026: a auditoria de segurança de 06/12/2026 (skill da Cloudflare, run-1) não
+confirmou nenhum achado, mas deixou cinco pistas e alguns ajustes de configuração. A F14 corrige o
+que dá para testar localmente. O que depende da AWS ficou em "Pendências da auditoria de segurança"
+da F11, e a paginação das listas ficou para uma fase junto com o front, porque muda o contrato.
+
+### Antes de começar
+
+- [x] RN-19, o complemento da RN-06 e a decisão do limite de escritas registrados em `ESPECIFICACAO.md`
+- [x] `/executar-fase` aceita a F14
+
+### Passos
+
+1. RN-19: teto da taxa por indexador no domínio, e estouro de `decimal` no cálculo do CDI
+   (`IndexAccumulation.CdiFactor`) convertido em erro de domínio, como no `DecimalMath.Pow`.
+2. RN-06 sob concorrência: a alteração de datas do título e o registro de aporte não podem gravar
+   uma posição fora da vigência, com teste de integração contra PostgreSQL real.
+3. Limite de escritas: RateLimiter nas rotas de escrita, com forwarded headers para o ALB.
+4. Docker Compose: portas 5432 e 8080 publicadas só em `127.0.0.1`.
+5. Repositório: `.claude/settings.local.json` fora do versionamento, `appsettings.Development.json`
+   fora da imagem e `packages.lock.json` do NuGet com restore travado no CI e no Dockerfile.
+6. Swagger, teste do `swagger.json` (429 nas escritas), `FixedIncome.Api.http` e README.
+
+### Critérios de conclusão
+
+- [x] Taxa acima do teto da RN-19 é rejeitada com 400 no cadastro e na alteração, nas fronteiras de
+  cada indexador (no teto aceita, acima rejeita)
+- [x] Nenhuma combinação de taxa e período no cálculo do CDI responde 500: o estouro vira 400 com
+  mensagem de domínio
+- [x] O teste de concorrência da RN-06 contra PostgreSQL real não grava posição fora da vigência
+- [x] A 31ª escrita do mesmo IP no mesmo minuto recebe 429; leituras não são limitadas
+- [x] `docker compose config` mostra as portas ligadas só a `127.0.0.1`
+- [x] `.claude/settings.local.json` fora do git, a imagem sem `appsettings.Development.json` e o
+  restore com `--locked-mode` verde (imagem e restore travado aprovados na validação; arquivo retirado do índice
+  com `git rm --cached` no commit da fase e coberto pelo `.gitignore`)
+- [x] `dotnet build` sem warning e `dotnet test` verde, com 975 testes ou mais (1045)
+- [x] Mutation score do Domain continua em 80% ou mais (96,64%)
+
+Status: **concluída** em 08/12/2026, ainda sem commit (1045 testes, antes 975;
+`docs/SPEC-F14-EXECUCAO.md`, `docs/VALIDACAO-F14.md`, `docs/QA-F14.md`). Primeira fase implementada pelo
+Codex (`/executar-fase-codex`). O QA achou dois 500 que vinham da `main` (aporte contra `DELETE`
+simultâneo e acumulado de IPCA estourado), corrigidos e reexecutados antes do commit.
+
+### Pendências herdadas da F14
+
+Da triagem do `docs/QA-F14.md`, nenhuma de severidade alta.
+
+- [ ] **Front: limite de escritas no e2e.** O `e2e/compose.yml` do `renda-fixa-web` precisa de
+  `RateLimiting__WritesPerMinute` alto (ex.: 1000), como o `docker-compose.yml` da API; não foi
+  alterado daqui (D-01 do front).
+- [ ] **Título legado estourado derruba o consolidado (risco médio).** Um título acima do teto que
+  estoure leva o resumo inteiro a 400, mesmo com títulos válidos. QA: R05, X01.
+- [ ] **`KnownNetworks` escalar ignorado (risco médio).** `ForwardedHeaders__KnownNetworks=...` sem
+  índice é ignorado em silêncio; a forma `__0`, usada no Terraform, funciona. QA: K02.
+- [ ] **Mensagem do PUT em título legado (risco médio).** Não diz que é a taxa já gravada que excede o
+  teto. QA: R03.
+- [ ] **Baixa severidade.** CIDR com espaço ou colchetes aceito (B-2); `Retry-After` sempre 60; 429
+  sem `Retry-After` documentado no Swagger; erro de FK registrado como `fail:` pelo EF antes do 409;
+  IPv6 e IPv4 mapeado em partições próprias; `indexType` ignorado no PUT. QA: K02, L06, T03, C06, L08,
+  R02.
+
 ## Definição de pronto (vale para toda tarefa)
 
 Uma tarefa só está concluída quando passa nos sete pontos abaixo, além dos critérios da fase.
@@ -409,4 +486,5 @@ O núcleo da v2 está entregue: F7, F8 e F9 concluídas, com as pendências herd
 - **Teste de segurança.** Avaliar a API rodando, do lado de fora, além das auditorias de workflow (`actionlint` e `zizmor`) que já existem.
 - **F11 — Nuvem na AWS.** Implementada e mergeada (PR #19). Falta criar a conta (P0) e a validação ao vivo (P8), adiadas pelo Matheus em 26/11/2026.
 - **F12 — Contrato v2 para o front.** Concluída e mergeada em 27/11/2026 (PR #20). Pendências de severidade baixa em "Pendências herdadas da F12".
-- **F13 — Contrato v3 para o front.** Concluída em 27/11/2026, ainda sem commit. Pendências de severidade baixa em "Pendências herdadas da F13".
+- **F13 — Contrato v3 para o front.** Concluída e mergeada em 27/11/2026 (PR #21). Pendências de severidade baixa em "Pendências herdadas da F13".
+- **F14 — Endurecimento pós-auditoria.** Concluída em 08/12/2026, aguardando commit. Pendências em "Pendências herdadas da F14".

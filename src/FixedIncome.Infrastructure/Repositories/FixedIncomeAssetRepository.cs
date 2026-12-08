@@ -1,3 +1,4 @@
+using FixedIncome.Application.Common;
 using FixedIncome.Application.Repositories;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Infrastructure.Context;
@@ -25,7 +26,6 @@ public class FixedIncomeAssetRepository : IFixedIncomeAssetRepository
     public async Task<FixedIncomeAsset?> GetByIdAsync(Guid id)
     {
         return await _context.FixedIncomeAssets
-            .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == id);
     }
 
@@ -37,13 +37,27 @@ public class FixedIncomeAssetRepository : IFixedIncomeAssetRepository
 
     public async Task UpdateAsync(FixedIncomeAsset asset)
     {
-        _context.FixedIncomeAssets.Update(asset);
-        await _context.SaveChangesAsync();
+        try
+        {
+            _context.FixedIncomeAssets.Update(asset);
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyConflictException();
+        }
     }
 
     public async Task DeleteAsync(FixedIncomeAsset asset)
     {
-        _context.FixedIncomeAssets.Remove(asset);
-        await _context.SaveChangesAsync();
+        try
+        {
+            _context.FixedIncomeAssets.Remove(asset);
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyConflictException();
+        }
     }
 }

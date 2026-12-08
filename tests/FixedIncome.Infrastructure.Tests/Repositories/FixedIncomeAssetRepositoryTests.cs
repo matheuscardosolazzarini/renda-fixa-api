@@ -111,19 +111,15 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
         // Arrange
         // 12 dígitos inteiros e 6 decimais: o limite de numeric(18,6) da coluna rate.
         const decimal taxa = 999_999_999_999.123456m;
-        var asset = new FixedIncomeAsset(
-            "Tesouro IPCA+ 2031",
-            "Banco Y",
-            AssetType.TreasuryBond,
-            IndexType.Ipca,
-            taxa,
-            new DateOnly(2024, 2, 29),
-            new DateOnly(2031, 12, 31));
-        await new FixedIncomeAssetRepository(Context).AddAsync(asset);
+        var assetId = Guid.NewGuid();
+        await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO fixed_income_asset (id, name, issuer, asset_type, index_type, rate, issue_date, maturity_date)
+            VALUES ({assetId}, 'Tesouro IPCA+ 2031', 'Banco Y', 'TreasuryBond', 'Ipca', {taxa}, DATE '2024-02-29', DATE '2031-12-31')
+            """);
         using var contextoDeLeitura = CriarContexto();
 
         // Act
-        var result = await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(asset.Id);
+        var result = await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(assetId);
 
         // Assert
         Assert.NotNull(result);
@@ -143,7 +139,7 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
             "Banco Y",
             AssetType.TreasuryBond,
             IndexType.Ipca,
-            999_999_999_999.123456m,
+            99.123456m,
             new DateOnly(2024, 2, 29),
             new DateOnly(2031, 12, 31));
         await new FixedIncomeAssetRepository(Context).AddAsync(asset);
@@ -167,7 +163,7 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
         // Assert
         Assert.Equal("TreasuryBond", assetType);
         Assert.Equal("Ipca", indexType);
-        Assert.Equal("999999999999.123456", rate);
+        Assert.Equal("99.123456", rate);
         Assert.Equal("2024-02-29", issueDate);
     }
 }

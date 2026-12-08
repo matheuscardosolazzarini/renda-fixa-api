@@ -27,6 +27,8 @@ public class PositionsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<PositionResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<PositionResponse>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<PositionResponse>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<PositionResponse>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<PositionResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Create([FromBody] CreatePositionRequest request)
     {
         var response = await _createPositionUseCase.ExecuteAsync(request);

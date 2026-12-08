@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using FixedIncome.Domain.Common;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
@@ -9,6 +10,190 @@ namespace FixedIncome.Domain.Tests.Entities;
 
 public class PositionTests
 {
+    [Fact]
+    public void Projecao_CDI_500_com_42_dias_uteis_cabe_no_limite_de_acumulacao()
+    {
+        // Arrange
+        var calendar = new BusinessDayCalendar(AnbimaHolidays.All());
+        var applicationDate = new DateOnly(2020, 1, 2);
+        var referenceDate = DataComDiasUteis(calendar, applicationDate, 42);
+        var rates = calendar.BusinessDaysBetween(applicationDate, referenceDate)
+            .Select(day => TestMarket.Cdi(day.ToString("yyyy-MM-dd"), 20m)).ToArray();
+        var market = TestMarket.Create(rates);
+        var asset = MaterializarAsset(AssetType.Lca, IndexType.Cdi, 500m);
+        var position = new Position(asset, 1m, applicationDate);
+
+        // Act
+        var projection = position.Project(asset, referenceDate, market);
+
+        // Assert
+        Assert.Equal(4_398_046_511_104.00m, projection.GrossAmount);
+    }
+
+    [Fact]
+    public void Projecao_CDI_500_com_43_dias_uteis_estoura_com_excecao_de_dominio()
+    {
+        // Arrange
+        var calendar = new BusinessDayCalendar(AnbimaHolidays.All());
+        var applicationDate = new DateOnly(2020, 1, 2);
+        var referenceDate = DataComDiasUteis(calendar, applicationDate, 43);
+        var rates = calendar.BusinessDaysBetween(applicationDate, referenceDate)
+            .Select(day => TestMarket.Cdi(day.ToString("yyyy-MM-dd"), 20m)).ToArray();
+        var market = TestMarket.Create(rates);
+        var asset = MaterializarAsset(AssetType.Lca, IndexType.Cdi, 500m);
+        var position = new Position(asset, 1m, applicationDate);
+
+        // Act
+        Action act = () => position.Project(asset, referenceDate, market);
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+    }
+
+    [Fact]
+    public void Projecao_CDI_acima_do_teto_com_principal_que_cabe_confere_bruto_IOF_IR_e_liquido()
+    {
+        // Arrange
+        var applicationDate = new DateOnly(2026, 7, 6);
+        var referenceDate = new DateOnly(2026, 7, 27);
+        var calendar = new BusinessDayCalendar(AnbimaHolidays.All());
+        var rates = calendar.BusinessDaysBetween(applicationDate, referenceDate)
+            .Select(day => TestMarket.Cdi(day.ToString("yyyy-MM-dd"), 0.05m)).ToArray();
+        var market = TestMarket.Create(rates);
+        var asset = MaterializarAsset(AssetType.Cdb, IndexType.Cdi, 1_000_000m);
+        var position = new Position(asset, 2_000_000_000_000_000m, applicationDate);
+
+        // Act
+        var projection = position.Project(asset, referenceDate, market);
+
+        // Assert
+        Assert.Equal(940369969152000000000000000.00m, projection.GrossAmount);
+        Assert.Equal(282110990745000000000000000.00m, projection.IofAmount);
+        Assert.Equal(148108270141125000000000000.00m, projection.TaxAmount);
+        Assert.Equal(510150708265875000000000000.00m, projection.NetAmount);
+    }
+
+    [Fact]
+    public void Projecao_CDI_acima_do_teto_com_principal_maximo_estoura_com_excecao_de_dominio()
+    {
+        // Arrange
+        var applicationDate = new DateOnly(2026, 7, 6);
+        var referenceDate = new DateOnly(2026, 7, 27);
+        var calendar = new BusinessDayCalendar(AnbimaHolidays.All());
+        var rates = calendar.BusinessDaysBetween(applicationDate, referenceDate)
+            .Select(day => TestMarket.Cdi(day.ToString("yyyy-MM-dd"), 0.05m)).ToArray();
+        var market = TestMarket.Create(rates);
+        var asset = MaterializarAsset(AssetType.Cdb, IndexType.Cdi, 1_000_000m);
+        var position = new Position(asset, 9_999_999_999_999_999.99m, applicationDate);
+
+        // Act
+        Action act = () => position.Project(asset, referenceDate, market);
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("1000", 2_520, "1208925819614629174706176000.00", AssetType.Lca, "0")]
+    [InlineData("4000", 2_520, "4835703278458516698824704000.00", AssetType.Cdb,
+        "725355491768777504823705000.00")]
+    public void Projecao_prefixada_cabe_e_confere_bruto_e_IR(
+        string investedAmountText, int businessDays, string expectedAmount, AssetType assetType,
+        string expectedTaxAmountText)
+    {
+        // Arrange
+        var applicationDate = new DateOnly(2020, 1, 2);
+        var calendar = new BusinessDayCalendar(AnbimaHolidays.All().Append(
+            new Holiday(new DateOnly(2032, 1, 1), "Extensão de cobertura do teste")));
+        var referenceDate = DataComDiasUteis(calendar, applicationDate, businessDays);
+        var market = new MarketData(calendar, Array.Empty<IndexRate>(), TestMarket.DefaultToday);
+        var asset = MaterializarAsset(assetType, IndexType.PreFixed, 25_500m);
+        var investedAmount = decimal.Parse(investedAmountText, CultureInfo.InvariantCulture);
+        var position = new Position(asset, investedAmount, applicationDate);
+
+        // Act
+        var projection = position.Project(asset, referenceDate, market);
+
+        // Assert
+        Assert.Equal(decimal.Parse(expectedAmount, CultureInfo.InvariantCulture), projection.GrossAmount);
+        Assert.Equal(decimal.Parse(expectedTaxAmountText, CultureInfo.InvariantCulture), projection.TaxAmount);
+    }
+
+    [Theory]
+    [InlineData("1000", 2_772, AssetType.Lca)]
+    [InlineData("5000", 2_520, AssetType.Cdb)]
+    public void Projecao_prefixada_estoura_com_excecao_de_dominio(
+        string investedAmountText, int businessDays, AssetType assetType)
+    {
+        // Arrange
+        var applicationDate = new DateOnly(2020, 1, 2);
+        var calendar = new BusinessDayCalendar(AnbimaHolidays.All().Append(
+            new Holiday(new DateOnly(2032, 1, 1), "Extensão de cobertura do teste")));
+        var referenceDate = DataComDiasUteis(calendar, applicationDate, businessDays);
+        var market = new MarketData(calendar, Array.Empty<IndexRate>(), TestMarket.DefaultToday);
+        var asset = MaterializarAsset(assetType, IndexType.PreFixed, 25_500m);
+        var investedAmount = decimal.Parse(investedAmountText, CultureInfo.InvariantCulture);
+        var position = new Position(asset, investedAmount, applicationDate);
+
+        // Act
+        Action act = () => position.Project(asset, referenceDate, market);
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("0.000001", "2027-12-01", 95)]
+    public void Projecao_IPCA_com_95_meses_de_100_porcento_cabe_na_faixa_esperada(
+        string realRateText, string reference, int expectedMonths)
+    {
+        // Arrange
+        var applicationDate = new DateOnly(2020, 1, 2);
+        var referenceDate = DateOnly.Parse(reference);
+        var realRate = decimal.Parse(realRateText, CultureInfo.InvariantCulture);
+        var months = Enumerable.Range(0, expectedMonths)
+            .Select(offset => applicationDate.AddMonths(offset).ToString("yyyy-MM-01"))
+            .Select(month => TestMarket.Ipca(month, 100m)).ToArray();
+        var market = TestMarket.Create(months);
+        var asset = MaterializarAsset(AssetType.Lca, IndexType.Ipca, realRate);
+        var position = new Position(asset, 0.01m, applicationDate);
+
+        // Act
+        var projection = position.Project(asset, referenceDate, market);
+
+        // Assert
+        var lowerBound = 0.01m * 39614081257132168796771975168m;
+        Assert.InRange(projection.GrossAmount, lowerBound, lowerBound * 1.0000001m);
+    }
+
+    [Theory]
+    [InlineData("0.000001", "2028-01-01", 96)]
+    [InlineData("100", "2027-12-01", 95)]
+    public void Projecao_IPCA_estoura_com_excecao_de_dominio(
+        string realRateText, string reference, int expectedMonths)
+    {
+        // Arrange
+        var applicationDate = new DateOnly(2020, 1, 2);
+        var referenceDate = DateOnly.Parse(reference);
+        var realRate = decimal.Parse(realRateText, CultureInfo.InvariantCulture);
+        var months = Enumerable.Range(0, expectedMonths)
+            .Select(offset => applicationDate.AddMonths(offset).ToString("yyyy-MM-01"))
+            .Select(month => TestMarket.Ipca(month, 100m)).ToArray();
+        var market = TestMarket.Create(months);
+        var asset = MaterializarAsset(AssetType.Lca, IndexType.Ipca, realRate);
+        var position = new Position(asset, 0.01m, applicationDate);
+
+        // Act
+        Action act = () => position.Project(asset, referenceDate, market);
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+    }
+
     [Fact]
     public void Titulo_nulo_e_rejeitado_informando_que_o_asset_e_obrigatorio()
     {
@@ -503,6 +688,39 @@ public class PositionTests
         Assert.Equal(0m, projection.TaxAmount);
         Assert.Equal(1000.00m, projection.NetAmount);
         Assert.Equal(0, projection.BusinessDays);
+    }
+
+    private static DateOnly DataComDiasUteis(BusinessDayCalendar calendar, DateOnly from, int days)
+    {
+        var date = from;
+        var count = 0;
+
+        while (count < days)
+        {
+            if (calendar.IsBusinessDay(date))
+            {
+                count++;
+            }
+
+            date = date.AddDays(1);
+        }
+
+        return date;
+    }
+
+    private static FixedIncomeAsset MaterializarAsset(AssetType assetType, IndexType indexType, decimal rate)
+    {
+        var constructor = typeof(FixedIncomeAsset).GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic, binder: null, Type.EmptyTypes, modifiers: null)!;
+        var asset = (FixedIncomeAsset)constructor.Invoke(null);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.Name))!.SetValue(asset, "Título de teste");
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.Issuer))!.SetValue(asset, "Emissor teste");
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.AssetType))!.SetValue(asset, assetType);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.IndexType))!.SetValue(asset, indexType);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.Rate))!.SetValue(asset, rate);
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.IssueDate))!.SetValue(asset, new DateOnly(2020, 1, 2));
+        typeof(FixedIncomeAsset).GetProperty(nameof(FixedIncomeAsset.MaturityDate))!.SetValue(asset, new DateOnly(2050, 12, 31));
+        return asset;
     }
 
     private static FixedIncomeAsset CriarAsset(

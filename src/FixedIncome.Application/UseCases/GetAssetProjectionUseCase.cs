@@ -44,10 +44,13 @@ public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
         var assets = new Dictionary<Guid, FixedIncomeAsset> { [asset.Id] = asset };
 
         ProjectionResult projected;
+        PortfolioSummary summary;
 
         try
         {
             projected = await _projector.ProjectAsync(positions, assets, referenceDate);
+            // RN-07: os totais somam os valores jÃ¡ arredondados das projeÃ§Ãµes individuais.
+            summary = PortfolioSummary.Create(projected.Items.Select(p => (p.Projection, p.Asset.Id, p.Asset.AssetType)));
         }
         catch (DomainException ex)
         {
@@ -56,8 +59,6 @@ public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
 
         // Mesmos totais do resumo (RN-07), somados dos itens já arredondados; o ByAssetType e o ByAsset
         // do PortfolioSummary não entram na resposta do título.
-        var summary = PortfolioSummary.Create(projected.Items.Select(p => (p.Projection, p.Asset.Id, p.Asset.AssetType)));
-
         // Ordem do repositório (D-12) e a mesma projeção que alimentou os totais.
         var items = projected.Items
             .Select(p => PositionProjectionResponse.FromProjection(
