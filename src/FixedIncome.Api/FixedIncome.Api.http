@@ -94,6 +94,16 @@ Accept: application/json
 GET {{FixedIncome.Api_HostAddress}}/api/indexes/Ipca/accumulated?from=2026-01-01&to=2026-09-01
 Accept: application/json
 
+### Variação mensal de CDI no período (um item por mês, fim do item exclusivo)
+# Período que cruza o fim do ano: dezembro sai cortado na última cotação publicada.
+GET {{FixedIncome.Api_HostAddress}}/api/indexes/Cdi/monthly?from=2026-09-16&to=2027-01-20
+Accept: application/json
+
+### Variação mensal de IPCA no período (um item por mês, sem pro rata)
+# Cada mês de competência sai como item; no IPCA nenhum item é parcial.
+GET {{FixedIncome.Api_HostAddress}}/api/indexes/Ipca/monthly?from=2026-06-10&to=2026-09-20
+Accept: application/json
+
 ### Indexador sem cotação (rejeitado: PreFixed)
 GET {{FixedIncome.Api_HostAddress}}/api/indexes/PreFixed?from=2026-09-14&to=2026-09-18
 Accept: application/json

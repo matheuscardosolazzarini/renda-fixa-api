@@ -406,6 +406,87 @@ todos os dias do período têm cotação publicada. O do IPCA
 usa meses cheios e por isso não fecha com o bruto de um IPCA+, que usa pro rata em dias úteis
 nos meses parciais.
 
+### Variação mensal de um indexador
+
+`GET /api/indexes/{indexType}/monthly?from=&to=` devolve, em `months`, a variação de cada mês do
+indexador no período, para quem exibe não precisar compor taxas. Cada item é a variação daquele
+mês e é igual ao `/accumulated` chamado com o `from` e o `effectiveTo` do item. Os itens não se
+somam: compostos podem diferir na 6ª casa do `/accumulated` do período, que é o acumulado de
+referência.
+
+Os percentuais do exemplo abaixo são ilustrativos: vêm de uma série sintética de cotações. Com as
+cotações reais, a mesma requisição devolve outros números.
+
+```
+GET /api/indexes/Cdi/monthly?from=2026-09-16&to=2027-01-20
+```
+
+```json
+{
+  "statusCode": 200,
+  "success": true,
+  "message": null,
+  "data": {
+    "indexType": "Cdi",
+    "from": "2026-09-16",
+    "to": "2027-01-20",
+    "effectiveTo": "2026-12-15",
+    "months": [
+      {
+        "month": "2026-09-01",
+        "from": "2026-09-16",
+        "effectiveTo": "2026-10-01",
+        "variationPercentage": 0.551377,
+        "isPartial": true
+      },
+      {
+        "month": "2026-10-01",
+        "from": "2026-10-01",
+        "effectiveTo": "2026-11-01",
+        "variationPercentage": 1.267589,
+        "isPartial": false
+      },
+      {
+        "month": "2026-11-01",
+        "from": "2026-11-01",
+        "effectiveTo": "2026-12-01",
+        "variationPercentage": 0.571542,
+        "isPartial": false
+      },
+      {
+        "month": "2026-12-01",
+        "from": "2026-12-01",
+        "effectiveTo": "2026-12-15",
+        "variationPercentage": 0.200180,
+        "isPartial": true
+      }
+    ]
+  }
+}
+```
+
+Cada item traz `month` (o dia 1 do mês de competência), `from` e `effectiveTo` (início e fim
+usados no cálculo), `variationPercentage` (com 6 casas) e `isPartial`. No CDI, `effectiveTo` é
+exclusivo: outubro termina em `2026-11-01`. No IPCA, é inclusivo: o último dia do mês, ou o
+`to` pedido no mês de `to`; a variação é a do mês cheio mesmo assim.
+
+`isPartial` no CDI é verdadeiro quando algum dia útil do mês fica fora do item, por corte nas
+datas pedidas ou na última cotação publicada. No IPCA é sempre falso, porque cada item é o mês de
+competência cheio, sem pro rata.
+
+Um pedaço de mês sem dia útil nas pontas do período não vira item, e os meses depois da última
+cotação publicada ficam fora da lista. Um período sem nenhuma cotação publicada responde 200 com
+`months` vazio e `effectiveTo` `null`. Lista vazia também pode ser importação atrasada: o `from`
+caiu depois da última cotação, que aparece em `GET /api/indexes/{indexType}`. Uma lacuna de
+cotação anterior à última publicada responde 400 para a resposta toda, nunca com um mês omitido.
+
+Respondem 400: `from` depois de `to`; `from` igual a `to` no CDI; indexador pré-fixado; e período
+acima de 120 meses (`to` até `from` + 120 meses, igual para CDI e IPCA).
+
+A série importada começa em 01/2020. Um `from` anterior a essa data responde 400, e não uma
+lista que começa na primeira cotação: no CDI, por estar fora da cobertura do calendário (RN-08);
+no IPCA, por lacuna.
+
 ### Projeção com data futura
 
 Quando o período inclui dias de CDI ainda não publicados (data informada depois da última
@@ -1071,7 +1152,7 @@ Os scripts `.sh` de `infra/aws/` são sempre chamados com `bash` e não dependem
 dotnet test
 ```
 
-1040 testes, executados a cada push pelo GitHub Actions.
+1135 testes, executados a cada push pelo GitHub Actions.
 
 **Docker precisa estar em execução.** Os testes de repositório (`FixedIncome.Infrastructure.Tests`)
 e de ponta a ponta (`FixedIncome.Api.Tests`) rodam contra um PostgreSQL 16 real, subido pelo
