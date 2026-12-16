@@ -36,6 +36,7 @@ projetada para uma data, já líquida de imposto de renda.
   (RN-17) e totais por título no consolidado (RN-18)
 - Endurecimento pós-auditoria (F14): teto de taxa por indexador (RN-19), RN-06 garantida sob
   requisições simultâneas, limite de escritas por cliente e ajustes de configuração do repositório
+- Variação mensal dos indexadores para o front (F15): a variação de cada mês de um período (RN-20)
 
 ### Fora do escopo
 
@@ -290,6 +291,36 @@ acima do teto continuam legíveis; para alterá-los, a nova taxa precisa respeit
 cálculo ainda assim ultrapassar a capacidade numérica do `decimal`, a API responde 400 com
 mensagem de domínio, nunca 500, como o `DecimalMath.Pow` já faz.
 
+**RN-20 — Variação mensal de um indexador** (v2, F15). A API devolve, para um período, a variação
+de cada mês do indexador, para quem exibe não precisar compor taxas. Cada mês é a RN-13 aplicada ao
+pedaço do período que cai naquele mês, com as mesmas regras de cotação, arredondamento e corte:
+
+- No CDI, o primeiro e o último mês são cortados nas datas pedidas, e o fim continua exclusivo.
+  Com o `effectiveTo` da RN-13, cada mês m com `dia 1 do mês de from ≤ m < effectiveTo` gera o
+  pedaço `[max(from, m), min(effectiveTo, m + 1 mês))`: o último mês é o de `effectiveTo`, não o de
+  `to`. Um pedaço sem nenhum dia útil (só nas pontas: `from` no último fim de semana do mês, ou o
+  fim antes do primeiro dia útil do mês) não vira item, porque não tem variação.
+- No IPCA, cada mês de competência entre o mês de `from` e o mês de `to`, até o último publicado, é
+  um item, sem pro rata, como na RN-13. O item vai de `max(from, dia 1)` a `min(to, último dia do
+  mês)`.
+- Cada item traz o mês (o dia 1 dele), o início e o `effectiveTo` usados, a variação em percentual
+  com 6 casas e `isPartial`, que diz se a variação do item não é a do mês inteiro. No CDI, é
+  verdadeiro quando algum dia útil do mês fica fora do item, por corte nas datas pedidas ou na
+  última cotação publicada. No IPCA, é sempre falso, porque cada item é o mês de competência cheio
+  (decisão de 15/12/2026).
+- A variação de cada item é igual à do `/accumulated` chamado com o início e o fim daquele item. Os
+  itens não se somam, e compostos podem diferir na 6ª casa do `/accumulated` do período, porque cada
+  item arredonda o próprio fator; o acumulado de referência é o `/accumulated`.
+- Os meses depois da última cotação publicada ficam fora da lista, e a resposta traz o
+  `effectiveTo` do período, como a RN-13. Período sem nenhuma cotação publicada responde 200 com a
+  lista vazia e `effectiveTo` nulo, porque uma lista vazia não é erro e nenhum período foi coberto:
+  sem cotação do indexador; no CDI, `from` a partir do corte ou nenhum dia útil em
+  `[from, effectiveTo)`; no IPCA, o mês de `from` posterior ao último publicado. Lacuna anterior à
+  última cotação continua sendo 400 para a resposta toda, nunca um mês omitido. `from` posterior a
+  `to` é 400, e no CDI `from` igual a `to` também, como na RN-13.
+- O período pode ter no máximo 120 meses (10 anos), contados pelas datas pedidas, iguais para CDI e
+  IPCA: `to` vai até `from` + 120 meses. Acima disso, 400 (decisão de 15/12/2026).
+
 ## Endpoints
 
 | Método | Rota | Descrição |
@@ -305,6 +336,7 @@ mensagem de domínio, nunca 500, como o `DecimalMath.Pow` já faz.
 | GET | `/api/portfolio/summary?referenceDate=` | Consolidado da carteira |
 | GET | `/api/indexes/{indexType}?from=&to=` | Cotações de um indexador no período (v2) |
 | GET | `/api/indexes/{indexType}/accumulated?from=&to=` | Variação acumulada de um indexador no período (v2, F12, RN-13) |
+| GET | `/api/indexes/{indexType}/monthly?from=&to=` | Variação de cada mês de um indexador no período (v2, F15, RN-20) |
 | GET | `/api/assets/{id}/projection?referenceDate=` | Projeção consolidada de um título e dos seus aportes (v2, F12, RN-14) |
 | GET | `/health` | Liveness, texto `Healthy`, fora do envelope `ApiResponse<T>` (v2, F8) |
 
@@ -483,6 +515,11 @@ sob concorrência, limite de escritas por cliente, portas do Docker Compose só 
 ajustes do repositório (`.claude/settings.local.json` fora do versionamento,
 `appsettings.Development.json` fora da imagem e `packages.lock.json` do NuGet). O que depende da
 AWS ficou como pendência da F11 (decisão de 07/12/2026). Depende da F13.
+
+**F15 — Variação mensal dos indexadores.** O que as barras mensais da tela de CDI e inflação do
+front precisam: a variação de cada mês de um período (RN-20), num endpoint novo, só aditivo. Resolve
+a lacuna L-05 do `renda-fixa-web`, que obrigaria o front a compor as taxas diárias do CDI ou a fazer
+uma chamada ao acumulado por mês (decisão de 15/12/2026). Depende da F14.
 
 Passos e critérios de cada fase da v2 estão em `docs/ROADMAP.md`. O detalhamento de execução
 fica em `docs/SPEC-Fx-EXECUCAO.md`, escrito no começo de cada fase.

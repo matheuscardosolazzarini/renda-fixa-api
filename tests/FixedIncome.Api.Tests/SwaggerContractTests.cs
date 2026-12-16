@@ -112,6 +112,10 @@ public class SwaggerContractTests(PostgreSqlFixture postgres) : ApiTestBase(post
             NullableProperties(schemas.GetProperty("PortfolioSummaryResponse")));
         Assert.Empty(NullableProperties(schemas.GetProperty("AssetSummaryResponse")));
         Assert.Equal(["positions"], NullableProperties(schemas.GetProperty("AssetProjectionResponse")));
+        Assert.Equal(
+            ["effectiveTo", "months"],
+            NullableProperties(schemas.GetProperty("IndexMonthlyVariationResponse")));
+        Assert.Empty(NullableProperties(schemas.GetProperty("IndexMonthlyItemResponse")));
     }
 
     [Fact]

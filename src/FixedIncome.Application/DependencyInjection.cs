@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IImportIndexRatesUseCase, ImportIndexRatesUseCase>();
         services.AddScoped<IGetIndexRatesUseCase, GetIndexRatesUseCase>();
         services.AddScoped<IGetIndexAccumulationUseCase, GetIndexAccumulationUseCase>();
+        services.AddScoped<IGetIndexMonthlyVariationUseCase, GetIndexMonthlyVariationUseCase>();
 
         return services;
     }

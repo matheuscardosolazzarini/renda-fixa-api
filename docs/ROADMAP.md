@@ -466,6 +466,62 @@ Da triagem do `docs/QA-F14.md`, nenhuma de severidade alta.
   IPv6 e IPv4 mapeado em partições próprias; `indexType` ignorado no PUT. QA: K02, L06, T03, C06, L08,
   R02.
 
+## F15 — Variação mensal dos indexadores
+
+Decisão de 15/12/2026: a tela de CDI e inflação do front (W5) mostra barras mensais com tabela
+equivalente, e a variação de cada mês só sairia no front compondo as taxas diárias do CDI, o que a
+D-07 dele proíbe, ou com uma chamada ao acumulado por mês (lacuna L-05 do `renda-fixa-web`). A F15
+entrega a variação mensal pronta, num endpoint novo. Nenhum campo existente muda.
+
+### Antes de começar
+
+- [x] RN-20 e a F15 registradas em `ESPECIFICACAO.md`
+- [x] `/executar-fase` aceita a F15
+
+### Passos
+
+1. RN-20 no domínio: a divisão do período em meses, para CDI e IPCA, reaproveitando o cálculo da
+   RN-13.
+2. Caso de uso e `GET /api/indexes/{indexType}/monthly?from=&to=`, com o limite de 120 meses.
+3. Swagger, teste do `swagger.json`, `FixedIncome.Api.http` e README.
+
+### Critérios de conclusão
+
+- [x] A variação de cada item é igual à do `/accumulated` com o início e o fim daquele item, em CDI
+  e IPCA, nos casos de referência do `especialista-renda-fixa`
+- [x] O corte do primeiro e do último mês no CDI e o `isPartial` batem nas fronteiras: período
+  começando no dia 1 e no meio do mês, terminando no último dia útil e no meio do mês, e mês corrente
+  incompleto
+- [x] Os meses depois da última cotação ficam fora da lista e o `effectiveTo` bate com o da RN-13
+- [x] Período sem cotação responde 200 com lista vazia; `from` depois de `to` e período acima de 120
+  meses respondem 400
+- [x] Só aditivo: o teste do `swagger.json` mostra a rota nova e nenhum campo existente alterado
+- [x] `dotnet build` sem warning e `dotnet test` verde, com 1045 testes ou mais (1135)
+- [x] Mutation score do Domain continua em 80% ou mais (94,48%)
+
+Status: **concluída** em 15/12/2026, ainda sem commit (1135 testes, antes 1045;
+`docs/SPEC-F15-EXECUCAO.md`, `docs/VALIDACAO-F15.md`, `docs/QA-F15.md`). O Matheus decidiu o
+`isPartial` pela variação (no IPCA, sempre falso) e o limite de 120 meses pelas datas pedidas; as
+duas decisões estão na RN-20. As revisões acharam um 500 com `from` perto de `DateOnly.MaxValue`,
+corrigido antes do QA. O QA não achou bug de valor nem 500; os dois bugs de README que ele achou
+foram corrigidos no fechamento.
+
+### Pendências herdadas da F15
+
+Da triagem do `docs/QA-F15.md`, todas de severidade baixa e nenhuma criada pela fase, exceto as duas
+por desenho.
+
+- [ ] **Front: snapshot do OpenAPI.** `renda-fixa-web/openapi/renda-fixa-api.json` precisa ser
+  regenerado para ter a rota `/monthly`. O atalho "10 anos" do front deve limitar `from` a
+  2020-01-01, porque a série começa em 2020 (A11).
+- [ ] **Preset de 10 anos em 29/02.** Com `to` = 29/02/2028, um `from` = 28/02/2018 (10 anos para
+  trás) é recusado, porque o limite conta `from` + 120 meses. Decidir se o limite também aceita
+  `to − 120 meses ≤ from` (auditoria do `especialista-renda-fixa`).
+- [ ] **Vindas da `main`.** O pool do Npgsql esgota as 100 conexões do PostgreSQL com 100 ou mais
+  leituras simultâneas (B02). O IPCA dá 400 de calendário com `holiday` vazia (B09b). `to` em
+  30/12/2050 ou 31/12/2050 dá 400 por causa do corte da RN-13 (B09c). A mensagem de lacuna antes de
+  2020 não diz que a série começa em 01/2020 (A09).
+
 ## Definição de pronto (vale para toda tarefa)
 
 Uma tarefa só está concluída quando passa nos sete pontos abaixo, além dos critérios da fase.
@@ -487,4 +543,5 @@ O núcleo da v2 está entregue: F7, F8 e F9 concluídas, com as pendências herd
 - **F11 — Nuvem na AWS.** Implementada e mergeada (PR #19). Falta criar a conta (P0) e a validação ao vivo (P8), adiadas pelo Matheus em 26/11/2026.
 - **F12 — Contrato v2 para o front.** Concluída e mergeada em 27/11/2026 (PR #20). Pendências de severidade baixa em "Pendências herdadas da F12".
 - **F13 — Contrato v3 para o front.** Concluída e mergeada em 27/11/2026 (PR #21). Pendências de severidade baixa em "Pendências herdadas da F13".
-- **F14 — Endurecimento pós-auditoria.** Concluída em 08/12/2026, aguardando commit. Pendências em "Pendências herdadas da F14".
+- **F14 — Endurecimento pós-auditoria.** Concluída e mergeada (PR #23). Pendências em "Pendências herdadas da F14".
+- **F15 — Variação mensal dos indexadores.** Concluída em 15/12/2026, aguardando commit, para a W5 do front. Pendências em "Pendências herdadas da F15".

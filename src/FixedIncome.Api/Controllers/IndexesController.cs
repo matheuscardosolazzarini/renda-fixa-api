@@ -13,13 +13,16 @@ public class IndexesController : ControllerBase
 {
     private readonly IGetIndexRatesUseCase _getIndexRatesUseCase;
     private readonly IGetIndexAccumulationUseCase _getIndexAccumulationUseCase;
+    private readonly IGetIndexMonthlyVariationUseCase _getIndexMonthlyVariationUseCase;
 
     public IndexesController(
         IGetIndexRatesUseCase getIndexRatesUseCase,
-        IGetIndexAccumulationUseCase getIndexAccumulationUseCase)
+        IGetIndexAccumulationUseCase getIndexAccumulationUseCase,
+        IGetIndexMonthlyVariationUseCase getIndexMonthlyVariationUseCase)
     {
         _getIndexRatesUseCase = getIndexRatesUseCase;
         _getIndexAccumulationUseCase = getIndexAccumulationUseCase;
+        _getIndexMonthlyVariationUseCase = getIndexMonthlyVariationUseCase;
     }
 
     // [Required] em DateOnly? faz o [ApiController] responder 400 antes de o método ser chamado,
@@ -59,6 +62,25 @@ public class IndexesController : ControllerBase
         }
 
         var response = await _getIndexAccumulationUseCase.ExecuteAsync(indexType, from!.Value, to!.Value);
+        return StatusCode(response.StatusCode, response);
+    }
+
+    [HttpGet("{indexType}/monthly")]
+    [ProducesResponseType(typeof(ApiResponse<IndexMonthlyVariationResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<IndexMonthlyVariationResponse>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetMonthly(
+        IndexType indexType,
+        [FromQuery, Required] DateOnly? from,
+        [FromQuery, Required] DateOnly? to)
+    {
+        if (IsNotInformedByName(indexType))
+        {
+            var invalid = ApiResponse<IndexMonthlyVariationResponse>.BadRequest(
+                "O valor do campo 'indexType' é inválido.");
+            return StatusCode(invalid.StatusCode, invalid);
+        }
+
+        var response = await _getIndexMonthlyVariationUseCase.ExecuteAsync(indexType, from!.Value, to!.Value);
         return StatusCode(response.StatusCode, response);
     }
 
