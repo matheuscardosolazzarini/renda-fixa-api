@@ -111,6 +111,15 @@ datas de um título com aportes):
 - O 415 quer dizer que o corpo não foi enviado como `application/json`. Essa dica saiu da
   mensagem, que só diz que o formato não foi reconhecido: envie o cabeçalho `Content-Type` como
   `application/json`.
+- Campo obrigatório que falta ou vem `null` no `POST` ou no `PUT` dá 400, e a resposta cita todos os
+  que faltam: `{}` traz todos os campos do pedido em `fields`. Essa checagem vem antes da busca do
+  investimento.
+- `assetType` e `indexType` aceitam no corpo um nome por vez, em maiúsculas ou minúsculas. Lista
+  (`"Lci,Lca"`) ou número dá 400.
+- `name` e `issuer` recusam caractere de controle, quebra de linha e caractere que muda a direção do
+  texto. Emojis são aceitos, e investimentos já gravados continuam legíveis.
+- Corpo acima do limite do servidor (30 MB) dá 413, corpo que para de chegar dá 408, e corpo malformado
+  ou com bytes que não batem com o charset declarado dá 400. O envelope é o mesmo.
 
 ## Indexadores e cotações
 
@@ -118,6 +127,9 @@ As cotações vêm da API SGS do Banco Central: a série 12 (CDI, em % ao dia) e
 (IPCA, em % no mês). Um job em segundo plano importa as duas séries ao iniciar a API e depois
 a cada 6 horas. As séries publicam no máximo uma vez por dia, então a repetição existe para
 recuperar falhas temporárias do provedor sem intervenção manual.
+
+Cada consulta tem 30 s por tentativa e 120 s no total, contando a leitura do corpo. Se o tempo acaba, a
+falha vai para o log, e o ciclo seguinte tenta de novo sem reiniciar a API.
 
 A importação é controlada por `IndexRatesImport:Enabled` no `appsettings.json` (em variável de
 ambiente, `IndexRatesImport__Enabled`). Ela fica
@@ -1195,7 +1207,7 @@ Os scripts `.sh` de `infra/aws/` são sempre chamados com `bash` e não dependem
 dotnet test
 ```
 
-1394 testes, executados a cada push pelo GitHub Actions.
+1639 testes, executados a cada push pelo GitHub Actions.
 
 **Docker precisa estar em execução.** Os testes de repositório (`FixedIncome.Infrastructure.Tests`)
 e de ponta a ponta (`FixedIncome.Api.Tests`) rodam contra um PostgreSQL 16 real, subido pelo
@@ -1214,10 +1226,10 @@ dotnet test tests/FixedIncome.Architecture.Tests
 
 | Camada | Testes | Linha | Branch |
 |---|---|---|---|
-| Domain | 665 | 98,3% | 100% |
-| Application | 222 | 95,5% | 98,2% |
-| Infrastructure | 180 | 99,1% | 98,5% |
-| Api | 319 | 99,4% | 95,6% |
+| Domain | 813 | 98,3% | 100% |
+| Application | 226 | 95,6% | 98,2% |
+| Infrastructure | 189 | 99,1% | 98,5% |
+| Api | 403 | 99,5% | 96,4% |
 | Architecture | 8 | sem cobertura | sem cobertura |
 
 O projeto `FixedIncome.Architecture.Tests` só verifica dependências entre camadas e não tem código de

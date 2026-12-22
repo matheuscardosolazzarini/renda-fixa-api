@@ -138,9 +138,9 @@ public class FrameworkAndBindingMessagesTests(PostgreSqlFixture postgres) : ApiT
     private const string Period = "from=2026-01-02&to=2026-02-02";
 
     [Theory]
-    [InlineData("""{"issuer":"Banco X","assetType":"Cdb","indexType":"PreFixed","rate":10}""",
+    [InlineData("""{"issuer":"Banco X","assetType":"Cdb","indexType":"PreFixed","rate":10,"issueDate":"2025-01-02","maturityDate":"2027-01-04"}""",
         "Informe o nome.", "name")]
-    [InlineData("""{"name":"CDB","issuer":"Banco X","assetType":"Cdb","rate":10}""",
+    [InlineData("""{"name":"CDB","issuer":"Banco X","assetType":"Cdb","rate":10,"issueDate":"2025-01-02","maturityDate":"2027-01-04"}""",
         "Informe como o investimento rende.", "indexType")]
     [InlineData("""{"name":"CDB","issuer":"Banco X","assetType":"Cdb","indexType":5,"rate":10}""",
         "Confira como o investimento rende: o valor enviado não é válido.", "indexType")]

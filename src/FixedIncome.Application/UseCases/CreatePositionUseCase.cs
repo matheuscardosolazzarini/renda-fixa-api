@@ -30,21 +30,21 @@ public class CreatePositionUseCase : ICreatePositionUseCase
 
     public async Task<ApiResponse<PositionResponse>> ExecuteAsync(CreatePositionRequest request)
     {
-        var asset = await _assetRepository.GetByIdAsync(request.AssetId);
+        var asset = await _assetRepository.GetByIdAsync(request.AssetId!.Value);
 
         if (asset is null)
         {
-            return AssetNotFound.Response<PositionResponse>(request.AssetId, "assetId");
+            return AssetNotFound.Response<PositionResponse>(request.AssetId!.Value, "assetId");
         }
 
         try
         {
-            var position = new Position(asset, request.InvestedAmount, request.ApplicationDate);
+            var position = new Position(asset, request.InvestedAmount!.Value, request.ApplicationDate!.Value);
 
             // B-02 (RN-08): aporte que o calendário não cobre nunca poderia ser projetado e
             // derrubaria o consolidado depois; é rejeitado já no registro.
             var calendar = new BusinessDayCalendar(await _holidayRepository.GetAllAsync());
-            calendar.EnsureCovers(request.ApplicationDate, "applicationDate");
+            calendar.EnsureCovers(request.ApplicationDate!.Value, "applicationDate");
 
             await _positionRepository.AddAsync(position, asset);
 

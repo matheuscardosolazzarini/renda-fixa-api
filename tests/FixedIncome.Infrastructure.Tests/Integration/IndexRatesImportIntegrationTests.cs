@@ -14,10 +14,13 @@ using FixedIncome.Infrastructure.Context;
 using FixedIncome.Infrastructure.Jobs;
 using FixedIncome.Infrastructure.Providers;
 using FixedIncome.Infrastructure.Repositories;
+using FixedIncome.Infrastructure.Tests.Providers;
 using FixedIncome.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FixedIncome.Infrastructure.Tests.Integration;
@@ -316,6 +319,55 @@ public class IndexRatesImportIntegrationTests : IDisposable
         Assert.Equal(TaskStatus.RanToCompletion, job.ExecuteTask!.Status);
     }
 
+    [Fact]
+    public async Task Corpo_que_nao_termina_falha_o_primeiro_ciclo_e_o_segundo_importa_sem_reiniciar_o_job()
+    {
+        // Arrange
+        // As 4 tentativas do CDI no primeiro ciclo não terminam; dali em diante o SGS responde.
+        await using var server = new SlowSgsServerStub(slowResponses: 4);
+        var log = new LogCapture();
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.AddProvider(log));
+        services.AddSingleton<TimeProvider>(new FixedTimeProvider(UtcNow));
+        services.AddApplication();
+        services.AddInfrastructure(_connectionString, server.Url);
+        services.Configure<HttpStandardResilienceOptions>("IIndexRateProvider-standard", options =>
+        {
+            options.AttemptTimeout.Timeout = TimeSpan.FromMilliseconds(500);
+            options.Retry.Delay = TimeSpan.Zero;
+            options.Retry.UseJitter = false;
+        });
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        using var job = new IndexRatesImportJob(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<ILogger<IndexRatesImportJob>>(),
+            TimeSpan.FromMilliseconds(100));
+
+        // Act
+        await job.StartAsync(CancellationToken.None);
+        try
+        {
+            await WaitUntilAsync(
+                async () => (await ReadRatesAsync(IndexType.Cdi)).Count == 2, TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            // O servidor sai primeiro: sem a correção, o job fica preso lendo o corpo e não pararia.
+            await server.DisposeAsync();
+            await job.StopAsync(CancellationToken.None);
+        }
+
+        // Assert
+        Assert.Contains("Falha ao importar as cotações de Cdi.", log.Errors);
+        Assert.Equal(
+            new[]
+            {
+                (new DateOnly(2025, 4, 16), 0.055132m),
+                (new DateOnly(2025, 4, 17), 0.055133m),
+            },
+            await ReadRatesAsync(IndexType.Cdi));
+    }
+
     public void Dispose()
     {
         foreach (var disposable in _disposables)
@@ -382,18 +434,45 @@ public class IndexRatesImportIntegrationTests : IDisposable
     }
 
     // Espera por condição com prazo fixo, sem pausa fixa: a primeira checagem é imediata.
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
+    private static async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan? waitLimit = null)
     {
+        var limit = waitLimit ?? WaitLimit;
         var stopwatch = Stopwatch.StartNew();
 
         while (!await condition())
         {
-            if (stopwatch.Elapsed > WaitLimit)
+            if (stopwatch.Elapsed > limit)
             {
-                Assert.Fail($"As cotações não apareceram no banco em {WaitLimit.TotalSeconds:0} s.");
+                Assert.Fail($"As cotações não apareceram no banco em {limit.TotalSeconds:0} s.");
             }
 
             await Task.Delay(50);
+        }
+    }
+
+    private sealed class LogCapture : ILoggerProvider, ILogger
+    {
+        private readonly ConcurrentQueue<string> _errors = new();
+
+        public IReadOnlyCollection<string> Errors => _errors.ToArray();
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Error)
+            {
+                _errors.Enqueue(formatter(state, exception));
+            }
+        }
+
+        public void Dispose()
+        {
         }
     }
 

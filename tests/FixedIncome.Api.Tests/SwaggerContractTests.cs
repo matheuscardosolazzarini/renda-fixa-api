@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using FixedIncome.Tests.Shared;
 
 namespace FixedIncome.Api.Tests;
@@ -88,6 +89,51 @@ public class SwaggerContractTests(PostgreSqlFixture postgres) : ApiTestBase(post
                 "totalNetYield: number/double"
             ],
             Describe(assetSummary));
+    }
+
+    // O [Required] dos pedidos vale só no model binding: o contrato publicado, de onde o front gera o
+    // schema.ts, não ganha nullable nem lista required.
+    [Theory]
+    [InlineData("CreateAssetRequest", """
+        {"type":"object","properties":{
+          "name":{"type":"string","nullable":true},
+          "issuer":{"type":"string","nullable":true},
+          "assetType":{"type":"string","nullable":true},
+          "indexType":{"type":"string","nullable":true},
+          "rate":{"type":"number","format":"double"},
+          "issueDate":{"type":"string","format":"date"},
+          "maturityDate":{"type":"string","format":"date"}},
+         "additionalProperties":false}
+        """)]
+    [InlineData("UpdateAssetRequest", """
+        {"type":"object","properties":{
+          "name":{"type":"string","nullable":true},
+          "issuer":{"type":"string","nullable":true},
+          "rate":{"type":"number","format":"double"},
+          "issueDate":{"type":"string","format":"date"},
+          "maturityDate":{"type":"string","format":"date"}},
+         "additionalProperties":false}
+        """)]
+    [InlineData("CreatePositionRequest", """
+        {"type":"object","properties":{
+          "assetId":{"type":"string","format":"uuid"},
+          "investedAmount":{"type":"number","format":"double"},
+          "applicationDate":{"type":"string","format":"date"}},
+         "additionalProperties":false}
+        """)]
+    public async Task Swagger_dos_pedidos_nao_muda_com_os_campos_obrigatorios(string name, string expected)
+    {
+        // Arrange: a API de teste no ar, sem dados cadastrados (o swagger independe deles).
+        // Act
+        var response = await Client.GetAsync("/swagger/v1/swagger.json");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = await ReadJsonAsync(response);
+        var schema = json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(name);
+        Assert.True(
+            JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(schema.GetRawText())),
+            schema.GetRawText());
     }
 
     // Swashbuckle sem SupportNonNullableReferenceTypes marca como nullable todo Nullable<T> e toda

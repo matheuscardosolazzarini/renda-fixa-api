@@ -5,7 +5,9 @@ using FixedIncome.Infrastructure.Providers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace FixedIncome.Infrastructure.Tests;
 
@@ -29,6 +31,27 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IHolidayRepository>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IPositionRepository>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IFixedIncomeAssetRepository>());
+    }
+
+    [Fact]
+    public void Cliente_do_sgs_espera_30_s_por_tentativa_e_120_s_no_total_com_janela_de_60_s()
+    {
+        // Arrange
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddInfrastructure("Host=sem-banco;Database=teste;Username=teste;Password=teste");
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+
+        // Act
+        // Criar o cliente monta o pipeline, o que dispara a validação das opções de resiliência.
+        using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IIndexRateProvider));
+        var options = provider.GetRequiredService<IOptionsMonitor<HttpStandardResilienceOptions>>()
+            .Get("IIndexRateProvider-standard");
+
+        // Assert
+        Assert.Equal(TimeSpan.FromSeconds(30), options.AttemptTimeout.Timeout);
+        Assert.Equal(TimeSpan.FromSeconds(120), options.TotalRequestTimeout.Timeout);
+        Assert.Equal(TimeSpan.FromSeconds(60), options.CircuitBreaker.SamplingDuration);
     }
 
     [Fact]

@@ -3,7 +3,8 @@
 Status: aprovada (21/12/2026)
 
 Aprovada pelo Matheus com ajustes na B2, na C7, na C10 e na C11, depois de duas revisões do
-`revisor-arquitetura`, a segunda sem bloqueante.
+`revisor-arquitetura`, a segunda sem bloqueante. Ampliada em 22/12/2026, por decisão dele, com a seção
+"Correções do QA" (D-11 a D-15, passos P7 a P11).
 
 Documento de execução para agente. Objetivo: a `message` de toda resposta 4xx passa a ser um texto que
 o front mostra como está para uma pessoa leiga, e o envelope ganha `fields`, com os campos do pedido
@@ -40,7 +41,8 @@ Como o código está hoje:
 
 ## Fora de escopo
 
-- Mudança de status HTTP, de regra de negócio ou de validação. Só mudam o texto e o campo novo.
+- Mudança de status HTTP, de regra de negócio ou de validação. Só mudam o texto e o campo novo. Exceção: os
+  seis bugs do QA (seção "Correções do QA", decisão do Matheus em 22/12/2026).
 - Mudanças no `renda-fixa-web`, inclusive o servidor falso do SGS.
 - Valor máximo do depósito por causa da precisão do JSON (QA-W4-05 do front).
 - Mensagem de 5xx, textos de log e de falha de inicialização.
@@ -150,7 +152,8 @@ exclusivo: 01/01/2051 é aceito hoje, e uma checagem nova da data daria 400 onde
 
 ## Inventário das mensagens
 
-"Log" é o detalhe que sai da mensagem. `{...}` é valor variável. Nenhum status muda.
+"Log" é o detalhe que sai da mensagem. `{...}` é valor variável. Nenhum status muda, salvo nas linhas
+A20, A21, D9 e nos casos da seção "Correções do QA".
 
 ### A. Cadastro e alteração de investimento e depósito
 
@@ -175,6 +178,8 @@ exclusivo: 01/01/2051 é aceito hoje, e uma checagem nova da data daria 400 onde
 | A17 | 400 | Data de aporte {ISO} fora do período coberto pelo calendário ({ISO} a {ISO}). | A data do depósito precisa estar entre {01/01/2020} e {31/12/2050}. | `applicationDate` | texto atual |
 | A18 | 404 | Título com id {guid} não encontrado. | Não encontramos este investimento. | vazia; `assetId` no `POST /api/positions` | texto atual |
 | A19 | 409 | O título foi alterado por outra requisição. Consulte-o de novo e repita a operação. | Este investimento mudou enquanto você fazia a alteração. Abra-o de novo e repita. | vazia | |
+| A20 | 400 (era 201 ou 500) | | O nome tem um caractere que não pode ser usado. Digite de novo. | `name` | |
+| A21 | 400 (era 201 ou 500) | | O banco ou emissor tem um caractere que não pode ser usado. Digite de novo. | `issuer` | |
 
 ### B. Projeção e resumo
 
@@ -237,6 +242,7 @@ valem no lugar de C10, C11 e C12. B7, B8 e B9 também saem destas rotas, a B7 se
 | D6 | 415 | Tipo de conteúdo não suportado. Envie o corpo como application/json. | Não reconhecemos o formato dos dados enviados. | vazia |
 | D7 | outros | Não foi possível processar a requisição. | Não foi possível concluir o pedido. | vazia |
 | D8 | 429 | Limite de {n} escritas por minuto atingido. Tente novamente em instantes. | Foram muitas alterações em pouco tempo. Espere um minuto e tente de novo. | vazia |
+| D9 | 413 (era 500) | Ocorreu um erro interno. | Os dados enviados são grandes demais. | vazia |
 
 Com mais de um campo errado, as frases são unidas por espaço, como hoje, e `fields` traz todos, sem
 repetição. Frases e `fields` saem na ordem da lista de rótulos abaixo, e não na do ASP.NET Core: a data
@@ -379,6 +385,99 @@ mudarem texto já aprovado:
 
 - I-1: a data da B2 não pode cair antes do depósito, quando falta o mês do próprio depósito.
 - M-3: a C11 com o período num mês só cita o mês, em vez de repetir a data.
+
+## Correções do QA (22/12/2026)
+
+O Matheus decidiu corrigir na própria F16 os seis bugs do `docs/QA-F16.md`, que já existiam na `main`. São a
+única exceção a "nenhum status muda". Os textos A20, A21 e D9 e o uso da D3 e da D7 abaixo foram aprovados
+por ele.
+
+**D-11. O limite de tempo cobre o corpo do SGS (BUG-4).** Hoje o limite por tentativa (10 s) e o total (30 s)
+do handler de resiliência só valem até o cabeçalho, porque o corpo é lido sem `CancellationToken` ou depois do
+pipeline. `SgsNonJsonResponseHandler` passa a ler o corpo inteiro com o token da tentativa, em **toda** resposta:
+um 404 ou 500 que não termina o corpo prende do mesmo jeito. Estourou o tempo, é falha como as outras:
+tenta de novo, registra "Falha ao importar as cotações de ..." e o ciclo seguinte roda.
+
+Como os limites passam a cobrir o corpo, sobem para 30 s por tentativa e 120 s no total (decisão do Matheus em
+22/12/2026): a importação roda em segundo plano, e uma falha só tenta de novo 6 horas depois. A janela de
+amostragem do circuit breaker vai de 30 para 60 s, o mínimo que o handler aceita (o dobro do limite por
+tentativa). O resto do handler fica no padrão. Os testes usam limites curtos; um deles confere os valores
+configurados, sem esperar.
+
+**D-12. Campo obrigatório ausente (BUG-5, RA4).** Nos três pedidos, os campos de valor (`rate`, `issueDate`,
+`maturityDate`, `assetId`, `investedAmount`, `applicationDate`) ficam anuláveis no DTO, com `[Required]` no
+parâmetro do record. O model binding junta todos os que faltam e a resposta é a D1 de cada um, na ordem dos
+rótulos. `null` conta como ausente. Consequências:
+
+- `{}` cita os sete campos no `POST /api/assets`, os cinco no `PUT` e os três no `POST /api/positions`;
+- a checagem vem antes da busca do investimento: pedido incompleto com id que não existe dá 400, e não 404;
+- com um valor de tipo errado no corpo, a leitura para nele e os ausentes só aparecem no pedido seguinte, como
+  já acontecia com dois tipos errados (O-2 da validação);
+- o `swagger.json` não muda. O Swashbuckle não lê o `[Required]` do parâmetro e marcaria os campos como
+  `nullable: true`: um filtro de schema os mantém como hoje.
+
+**D-13. Um nome de enum por vez (BUG-6).** `assetType` e `indexType` do corpo só aceitam o nome de um valor do
+enum, sem diferenciar maiúsculas, como hoje. Lista (`"Lci,Lca"`) e número em texto (`"1"`, `"+1"`) dão A10 ou
+A11. Número JSON (`1`) dá a D2 com o campo, como hoje. Espaço em volta do nome continua aceito, para não mudar
+mais do que o pedido. A rota `{indexType}` não muda.
+
+**D-14. Caracteres de `name` e `issuer` (BUG-3, RA2, RA8, RB2).** No domínio, no cadastro e na alteração:
+
+- recusados (A20 e A21): os de controle (categoria Cc, que inclui o nulo, a tabulação e as quebras de linha),
+  U+2028 e U+2029, e os que mudam a direção do texto (propriedade Bidi_Control: U+061C, U+200E, U+200F,
+  U+202A a U+202E, U+2066 a U+2069);
+- texto só com espaços e caracteres invisíveis conta como vazio e dá a A1 ou a A2, como o vazio hoje. São
+  invisíveis: os de formato (categoria Cf), os da propriedade Unicode Default_Ignorable_Code_Point (U+034F,
+  U+115F, U+1160, U+17B4, U+17B5, U+180B a U+180F, U+2065, U+3164, U+FE00 a U+FE0F, U+FFA0, U+FFF0 a U+FFF8 e
+  U+E0000 a U+E0FFF, além dos que já são Cf) e U+2800 (lista completada depois da reexecução do QA, RC-2);
+- emoji composto continua aceito: U+200D, U+FE0F e as bandeiras com caracteres de etiqueta não são recusados
+  no meio de um texto visível;
+- a ordem é vazio ou longo demais (A1, A2) e depois o caractere (A20, A21);
+- a regra só vale na entrada. Investimento já gravado é lido, projetado e recebe depósito como antes. Só o
+  `PUT` dele pede a correção do nome.
+
+**D-15. Corpo que não dá para ler (BUG-1, BUG-2).** O `ExceptionHandlingMiddleware` trata
+`BadHttpRequestException`: 413 com a D9, 408 com a D7 e o resto como 400 com a D3. `DecoderFallbackException`
+(bytes que não batem com o charset declarado) dá 400 com a D3. O tamanho de pedaço `chunked` que não cabe num
+`int` chega do Kestrel como `IOException` com `OverflowException` por dentro, e não como
+`BadHttpRequestException`: também dá 400 com a D3 (NOVO-1 da reexecução do QA). Sempre no envelope, com `fields` vazia. São erros
+de quem chama: vão ao log em Information, e não como erro da API. UTF-16 válido continua aceito.
+
+### Passos das correções
+
+Cada um começa pelo teste, visto falhando.
+
+- **P7 (Sonnet).** D-11. Testes 22 e 23.
+- **P8 (Sonnet).** D-12 e D-13. Testes 24 a 26.
+- **P9 (Sonnet).** D-14. Testes 27 e 28.
+- **P10 (Sonnet).** D-15. Testes 29 e 30.
+- **P11.** README, `FixedIncome.Api.http` se citar algum caso, e ROADMAP.
+
+### Testes das correções
+
+22. O handler, com um corpo que nunca termina, em 200 e em 404 ou 500, para quando o token é cancelado. Pelo
+    cliente registrado em `AddInfrastructure`, com limites curtos, a consulta tenta de novo e termina em falha; se
+    a segunda tentativa responde bem, devolve as cotações.
+23. O job, com um SGS que não termina o corpo no primeiro ciclo: registra a falha e importa no segundo, sem
+    reiniciar.
+24. Cada campo obrigatório ausente, um a um, no `POST` e no `PUT` de investimento e no `POST` de depósito, e `{}`
+    nos três: 400, texto e `fields` exatos. O mesmo com `null`. Pedido incompleto com id inexistente: 400. Nada é
+    gravado.
+25. O `swagger.json` dos três pedidos é igual ao de antes, campo a campo.
+26. `assetType` e `indexType` com lista, lista do mesmo nome, número em texto, com sinal e número JSON: 400 com o
+    campo. Cada nome válido, em maiúsculas e minúsculas, continua 201.
+27. `name` e `issuer`, no cadastro e na alteração, com cada grupo recusado e as bordas dos intervalos: texto e
+    `fields` exatos. Só invisíveis: A1 e A2. Emoji composto (família, bandeira, tom de pele, coração com
+    seletor), acento combinado e texto em outro alfabeto: aceitos. Por HTTP, `\u0000` dá 400 e não 500.
+28. Investimento gravado por SQL com quebra de linha e U+202E no nome: listado, lido, projetado e com depósito
+    aceito.
+29. No Kestrel real (o servidor de teste não aplica esses limites): corpo acima de 30 MB dá 413, corpo que para
+    de chegar dá 408 e `chunked` malformado dá 400, com texto e envelope exatos.
+30. `charset=utf-16` com bytes inválidos dá 400 com a D3 nas três rotas; o mesmo pedido em UTF-16 válido dá
+    201. Outra exceção continua dando 500 e indo ao log como erro.
+
+Testes existentes podem mudar só onde afirmam o comportamento corrigido aqui. Cada um é listado no relatório
+do passo.
 
 ## Critérios
 

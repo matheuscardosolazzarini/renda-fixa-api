@@ -543,7 +543,8 @@ rodada do front vem logo depois do merge da F16, no fluxo dele.
 
 ### Fora de escopo
 
-- Mudança de status HTTP, de regra de negócio ou de validação: só mudam o texto e o campo novo.
+- Mudança de status HTTP, de regra de negócio ou de validação: só mudam o texto e o campo novo. A
+  exceção são os seis bugs do QA (decisão de 22/12/2026).
 - Mudanças no `renda-fixa-web`, inclusive o servidor falso do SGS.
 - Valor máximo do depósito por causa da precisão do JSON (QA-W4-05 do front): é regra nova.
 
@@ -567,39 +568,41 @@ rodada do front vem logo depois do merge da F16, no fluxo dele.
   lista vazia
 - [x] Um período antes de 2020 diz a partir de quando há cotação, em CDI e IPCA
 - [x] O detalhe técnico que saiu da mensagem aparece no log
-- [x] Os status são os mesmos de antes em todos os casos do inventário
+- [x] Os status são os mesmos de antes em todos os casos do inventário, com a exceção dos seis bugs do
+  QA corrigidos na fase (decisão de 22/12/2026; seção "Correções do QA" da spec)
+- [x] Os seis bugs do QA têm teste que foi visto falhando antes da correção
 - [x] Sem `Sgs:BaseUrl` a API usa o Banco Central; com ela, a importação lê do endereço configurado;
   valor inválido impede a API de subir com mensagem clara
 - [x] Só aditivo no contrato: o teste do `swagger.json` mostra `fields` e nenhum campo existente
   alterado
-- [x] `dotnet build` sem warning e `dotnet test` verde, com 1135 testes ou mais (1394)
-- [x] Mutation score do Domain continua em 80% ou mais (95,47%)
+- [x] `dotnet build` sem warning e `dotnet test` verde, com 1135 testes ou mais (1639)
+- [x] Mutation score do Domain continua em 80% ou mais (96,22%)
 
-Status: **concluída** em 22/12/2026, ainda sem commit (1394 testes, antes 1135;
-`docs/SPEC-F16-EXECUCAO.md`, `docs/VALIDACAO-F16.md`, `docs/QA-F16.md`). A revisão achou que uma
+Status: **concluída** em 22/12/2026, na branch, ainda sem push nem PR (1639 testes, antes 1135;
+`docs/SPEC-F16-EXECUCAO.md`, `docs/VALIDACAO-F16.md`, `docs/QA-F16.md`, `docs/QA-F16-correcoes.md`). A revisão achou que uma
 credencial em `Sgs:BaseUrl` ia para o log, corrigido antes do QA. O QA não achou bug causado pela fase; os
-seis que achou já existiam na `main` e estão abaixo.
+seis que achou já existiam na `main`, e o Matheus decidiu corrigi-los na própria fase.
 
 ### Pendências herdadas da F16
 
-Da triagem do `docs/QA-F16.md`. Os bugs 1 a 3, 5 e 6 mudam status de resposta, o que a F16 não permitia.
+Da triagem do `docs/QA-F16.md`. Os seis bugs dele e os riscos RA2, RA4, RA8 e RB2 foram corrigidos na própria
+F16 (decisão de 22/12/2026).
 
 - [ ] **Front: ler `fields`.** Rodada do `renda-fixa-web` logo depois do merge. Até lá o erro aparece no
   aviso da página, e não junto do campo. Na mesma rodada: o cartão "No vencimento" mostra "Escolha uma data"
   onde não há campo de data (RA3), e o ponta a ponta pode usar `Sgs:BaseUrl` com um servidor falso (L-06).
-- [ ] **500 com entrada malformada (alta).** Corpo com charset que não bate com os bytes (BUG-1); corpo acima
-  de 30 MB, interrompido ou com `chunked` inválido (BUG-2); `\u0000` no nome ou no emissor (BUG-3).
-- [ ] **Importação presa sem aviso (média).** Se o SGS manda o cabeçalho e não termina o corpo, não há
-  timeout, retry nem log de falha, e as cotações param até a API reiniciar (BUG-4).
-- [ ] **Cadastro sem `issueDate` (média).** Dá 201 e grava 01/01/0001 (BUG-5). Da mesma origem, taxa e
-  vencimento ausentes não são pedidos com "Informe" (RA4).
-- [ ] **Lista em `assetType` grava outro tipo (média).** `"Lci,Lca"` vira `TreasuryBond`, com outra
-  tributação (BUG-6).
+- [ ] **500 com parâmetro vazio no `Content-Type` (alta).** `application/json; charset=` ou `x=` dá 500 nas rotas
+  de escrita, só por chamada direta. Já era assim na `main` (NOVO-2 do `docs/QA-F16-correcoes.md`). Corrigir muda
+  mais um status: 415 ou 400, a decidir.
+- [ ] **Tipo errado esconde campo ausente (baixa).** Com um valor de tipo errado no corpo, os campos que faltam
+  só são citados no pedido seguinte (RC-1).
 - [ ] **Datas sugeridas que não bastam (baixa).** Com a importação parada e vários depósitos sem cotação, a
   mensagem sugere uma data por vez (RA1). O limite de 10 anos pode sugerir data antes de 2020 (RA6), e um
   investimento inteiro antes de 2020 não aceita nenhuma data de depósito (RA5).
-- [ ] **Nome do investimento (baixa).** Aceita caracteres que invertem o texto, quebra de linha e espaço
-  invisível, e conta um emoji como dois caracteres (RA2, RA8, RB2, RB3).
+- [ ] **Emoji conta como dois caracteres (baixa).** Um nome com 61 emojis é recusado com "até 120
+  caracteres" (RB3).
+- [ ] **Desligamento durante a importação (baixa).** O job não repassa o cancelamento à consulta do SGS, então
+  desligar a API no meio dela espera o limite do host, 30 s por padrão. Já era assim antes da fase.
 
 ## Definição de pronto (vale para toda tarefa)
 
@@ -624,4 +627,4 @@ O núcleo da v2 está entregue: F7, F8 e F9 concluídas, com as pendências herd
 - **F13 — Contrato v3 para o front.** Concluída e mergeada em 27/11/2026 (PR #21). Pendências de severidade baixa em "Pendências herdadas da F13".
 - **F14 — Endurecimento pós-auditoria.** Concluída e mergeada (PR #23). Pendências em "Pendências herdadas da F14".
 - **F15 — Variação mensal dos indexadores.** Concluída e mergeada em 15/12/2026 (PR #24), usada na W5 do front. Pendências em "Pendências herdadas da F15".
-- **F16 — Mensagens de erro para a pessoa.** Concluída em 22/12/2026, ainda sem commit. Pendências em "Pendências herdadas da F16", a começar pela rodada do front para ler `fields`.
+- **F16 — Mensagens de erro para a pessoa.** Concluída em 22/12/2026, na branch, ainda sem push nem PR. Pendências em "Pendências herdadas da F16", a começar pela rodada do front para ler `fields`.

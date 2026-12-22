@@ -8,6 +8,8 @@ namespace FixedIncome.Infrastructure.Providers;
 // do handler de resiliência (dentro dele) e converte o corpo que não começa com { ou [ ou que não é
 // JSON bem formado por inteiro em HttpRequestException, que o retry trata como transitória.
 // A validação usa JsonDocument.Parse com as opções padrão, as mesmas que o provedor aplica ao ler o corpo.
+// O handler também lê o corpo inteiro de toda resposta, com o token da tentativa: os limites de tempo da
+// resiliência param no cabeçalho, e um corpo que não termina prenderia a importação para sempre.
 public sealed class SgsNonJsonResponseHandler : DelegatingHandler
 {
     private const int MaxSnippetLength = 100;
@@ -16,14 +18,23 @@ public sealed class SgsNonJsonResponseHandler : DelegatingHandler
     {
         var response = await base.SendAsync(request, cancellationToken);
 
+        // A leitura bufferiza: o provedor ainda consegue ler o corpo depois.
+        try
+        {
+            await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+
         // Status de erro segue para o provedor, que já distingue 404 (sem dado) das demais falhas.
         if (!response.IsSuccessStatusCode)
         {
             return response;
         }
 
-        // Bufferiza para o provedor ainda conseguir ler o corpo depois desta checagem.
-        await response.Content.LoadIntoBufferAsync();
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
         var start = body.TrimStart();

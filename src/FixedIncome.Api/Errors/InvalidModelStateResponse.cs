@@ -6,8 +6,6 @@ namespace FixedIncome.Api.Errors;
 
 public static class InvalidModelStateResponse
 {
-    private const string UnreadableRequest = "Não conseguimos ler os dados enviados. Confira e tente de novo.";
-
     // Só os campos desta lista entram em fields: uma chave que não está aqui não tem como ser
     // apontada a uma pessoa. A ordem é a das frases na resposta, com a data inicial antes da final.
     private static readonly (string Field, string Label)[] Labels =
@@ -71,7 +69,7 @@ public static class InvalidModelStateResponse
 
         // O erro de um campo é mais útil que o do corpo inteiro, que só sai quando nenhum campo
         // foi identificado.
-        var message = messages.Count > 0 ? string.Join(" ", messages.Distinct()) : UnreadableRequest;
+        var message = messages.Count > 0 ? string.Join(" ", messages.Distinct()) : StatusCodeMessage.UnreadableRequest;
 
         var response = ApiResponse<object>.BadRequest(message, fields: fields);
 

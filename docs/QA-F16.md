@@ -9,6 +9,10 @@ próprios, contra a fase (árvore de trabalho) e contra a `main` (`4a78c19`, ima
 
 O Banco Central não foi consultado: a importação só rodou contra um SGS falso local.
 
+> **Atualização de 22/12/2026.** O Matheus decidiu corrigir os seis bugs na própria F16, com os riscos RA2, RA4,
+> RA8 e RB2. As correções estão na `SPEC-F16-EXECUCAO.md` ("Correções do QA") e a reexecução, em
+> `docs/QA-F16-correcoes.md`. O texto abaixo é o do primeiro QA.
+
 ## Veredito
 
 **Nenhum bug causado pela F16.** Há 6 bugs anteriores à fase, 3 de severidade alta e 3 média, e 10 riscos

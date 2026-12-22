@@ -1,3 +1,5 @@
+using System.Text;
+using FixedIncome.Api.Errors;
 using FixedIncome.Application.Common;
 using FixedIncome.Domain.Common;
 
@@ -28,12 +30,39 @@ public class ExceptionHandlingMiddleware
             _logger.LogWarning(ex, "Violação de regra de negócio capturada pelo middleware.");
             await WriteResponseAsync(context, ApiResponse<object>.BadRequest(ex));
         }
+        // Corpo que não dá para ler é erro de quem chama, e não da API: por isso Information.
+        // A exceção do Kestrel herda desta e traz o status.
+        catch (BadHttpRequestException ex)
+        {
+            var statusCode = ex.StatusCode is StatusCodes.Status413PayloadTooLarge or StatusCodes.Status408RequestTimeout
+                ? ex.StatusCode
+                : StatusCodes.Status400BadRequest;
+            await WriteRejectedBodyAsync(context, ex, statusCode);
+        }
+        // Bytes que não batem com o charset declarado no Content-Type.
+        catch (DecoderFallbackException ex)
+        {
+            await WriteRejectedBodyAsync(context, ex, StatusCodes.Status400BadRequest);
+        }
+        // O Kestrel entrega assim, e não como BadHttpRequestException, o tamanho de pedaço chunked
+        // que não cabe num int. Qualquer outra IOException é falha da API.
+        catch (IOException ex) when (ex.InnerException is OverflowException)
+        {
+            await WriteRejectedBodyAsync(context, ex, StatusCodes.Status400BadRequest);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Exceção não tratada capturada pelo middleware.");
             await WriteResponseAsync(
                 context, ApiResponse<object>.InternalError("Ocorreu um erro interno. Tente novamente mais tarde."));
         }
+    }
+
+    private Task WriteRejectedBodyAsync(HttpContext context, Exception exception, int statusCode)
+    {
+        _logger.LogInformation(exception, "Corpo do pedido recusado com {StatusCode}.", statusCode);
+        return WriteResponseAsync(
+            context, ApiResponse<object>.Error(statusCode, StatusCodeMessage.ForRejectedBody(statusCode)));
     }
 
     private static Task WriteResponseAsync(HttpContext context, ApiResponse<object> response)

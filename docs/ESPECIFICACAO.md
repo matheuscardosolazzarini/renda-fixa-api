@@ -63,8 +63,8 @@ resiliência.
 | Campo | Tipo | Regra |
 |---|---|---|
 | Id | Guid | |
-| Name | string | obrigatório, até 120 caracteres |
-| Issuer | string | obrigatório, até 120 caracteres |
+| Name | string | obrigatório, até 120 caracteres, sem os caracteres recusados pela RN-21 |
+| Issuer | string | obrigatório, até 120 caracteres, sem os caracteres recusados pela RN-21 |
 | AssetType | enum | CDB, LCI, LCA, TreasuryBond |
 | IndexType | enum | PreFixed, Cdi, Ipca |
 | Rate | decimal | maior que zero |
@@ -343,7 +343,22 @@ RN-06 aponta `issueDate` e `maturityDate`. Erro sem campo e resposta de sucesso 
 Quem exibe decide onde mostrar o erro por `fields`, nunca pelo texto, que pode mudar.
 
 O detalhe técnico que sai da mensagem (id, chave de configuração, data em ISO) vai para o log. Os
-status não mudam, nem os textos de log e de falha de inicialização, que são para quem opera a API.
+status não mudam, nem os textos de log e de falha de inicialização, que são para quem opera a API. A
+exceção são seis casos que o QA da F16 achou, corrigidos na mesma fase (decisão de 22/12/2026):
+
+- **Campo obrigatório ausente.** No `POST` e no `PUT`, todo campo obrigatório que falta ou vem `null` dá
+  400, "Informe {campo}.", e entra em `fields`. Um corpo `{}` cita todos os campos do pedido. Antes, a
+  emissão ausente era gravada como 01/01/0001.
+- **`AssetType` e `IndexType`.** O corpo aceita um nome válido por vez. Lista ou número dá 400 com o
+  campo. Antes, "Lci,Lca" era gravado como Tesouro.
+- **`Name` e `Issuer`.** Recusam caractere nulo ou de controle, quebra de linha e caractere que muda a
+  direção do texto, com 400 no campo. Texto só com caracteres invisíveis conta como vazio. Emojis
+  compostos são aceitos. Investimentos já gravados continuam legíveis.
+- **Corpo que não chega inteiro ou é grande demais.** Acima do limite, 413; se para de chegar, 408; se é
+  malformado, 400. Antes era 500.
+- **Corpo com bytes que não batem com o charset declarado.** 400. Antes era 500.
+- **Importação presa.** O limite de tempo da consulta ao SGS cobre também a leitura do corpo ("Importação
+  das cotações", em decisões técnicas). Não muda resposta da API.
 
 ## Endpoints
 
@@ -470,11 +485,15 @@ repositórios assíncronos retornando `Task<IEnumerable<T>>`. O `GET /health` é
 do envelope: responde o texto puro `Healthy`, porque é um check de liveness, não um recurso de
 negócio.
 
-**Importação das cotações** (v2). Duas regras da importação. A busca incremental do CDI parte do
+**Importação das cotações** (v2). Três regras da importação. A busca incremental do CDI parte do
 próximo dia útil após a última cotação gravada, e não do dia seguinte: cotação em dia não útil é
 descartada e não avança a última data, então partir de "última + 1" pediria a mesma data a cada
 execução. A resposta do SGS só é aceita se for JSON bem formado por inteiro; HTML ou JSON cortado
-é falha transitória e entra no retry, em vez de falhar sem nova tentativa.
+é falha transitória e entra no retry, em vez de falhar sem nova tentativa. O limite de tempo de cada
+tentativa cobre a resposta inteira, do cabeçalho ao fim do corpo (F16): se o corpo não termina, é falha
+transitória, vai para o log depois das tentativas, e o ciclo seguinte roda sem reiniciar a API. O limite é de
+30 s por tentativa e 120 s no total (decisão de 22/12/2026), porque a importação roda em segundo plano e uma
+falha só tenta de novo 6 horas depois.
 
 Comentários em português, identificadores em inglês.
 

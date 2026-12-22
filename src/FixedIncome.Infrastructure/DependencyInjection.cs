@@ -29,7 +29,15 @@ public static class DependencyInjection
 
         // A ordem importa: o primeiro handler registrado é o mais externo. A checagem do corpo vem
         // depois da resiliência para o retry enxergar a falha que ela levanta.
-        sgsClient.AddStandardResilienceHandler();
+        // Os limites cobrem também o corpo, a importação roda em segundo plano e uma falha só tenta de
+        // novo 6 horas depois: por isso são maiores que os padrão. O circuit breaker exige uma janela de
+        // pelo menos o dobro do limite por tentativa.
+        sgsClient.AddStandardResilienceHandler(options =>
+        {
+            options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
+            options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
+            options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
+        });
         sgsClient.AddHttpMessageHandler(() => new SgsNonJsonResponseHandler());
 
         return services;

@@ -1,8 +1,10 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace FixedIncome.Application.DTOs;
 
 public record UpdateAssetRequest(
     string Name,
     string Issuer,
-    decimal Rate,
-    DateOnly IssueDate,
-    DateOnly MaturityDate);
+    [Required] decimal? Rate,
+    [Required] DateOnly? IssueDate,
+    [Required] DateOnly? MaturityDate);

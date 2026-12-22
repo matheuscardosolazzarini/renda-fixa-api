@@ -180,6 +180,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new() { Title = "FixedIncome API", Version = "v1" });
+    options.SchemaFilter<RequiredValueSchemaFilter>();
 });
 
 var app = builder.Build();

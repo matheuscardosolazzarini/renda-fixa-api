@@ -4,8 +4,10 @@ Verificação independente da F16, feita em 22/12/2026. Cada afirmação vem de 
 lido nesta verificação. Nenhum código do repositório foi alterado, nada foi commitado nem adicionado
 ao índice. O único arquivo criado no repositório é este.
 
-**Veredito: APROVADA.** Os 10 critérios do ROADMAP têm evidência. Ficam uma lacuna de teste de
-severidade baixa (O-1) e o que depende de commit, PR e CI (seção final).
+**Veredito: APROVADA.** Vale a seção "Revalidação depois das correções do QA (22/12/2026)", no fim
+deste arquivo. O texto entre este parágrafo e ela é a validação anterior (commit `27eecda`, antes das
+correções), mantida como registro: contagens, cobertura, Stryker e a comparação de status dela foram
+superados.
 
 - Data: 2026-12-22
 - Commit-base: `4a78c19` (branch `f16-mensagens-de-erro`). A árvore tinha alterações não commitadas,
@@ -205,3 +207,131 @@ alterado ou removido; nenhum envelope sem `fields`; `LogDetail` não aparece.
   Architecture 8), 0 warnings em Debug e em Release. Cobertura e Stryker não foram medidos de novo.
 - **Imagem Docker:** montada da árvore e exercitada no QA (`docs/QA-F16.md`), sem `docker compose`.
 - **README:** contagens e cobertura atualizadas com os números deste arquivo e os 3 testes novos.
+
+## Revalidação depois das correções do QA (22/12/2026)
+
+Verificação independente da árvore com as correções dos seis bugs e da rodada seguinte de correção (revisão e
+reexecução do QA). Tudo foi medido numa cópia fora do repositório, com `git ls-files -co --exclude-standard`.
+
+**Veredito: APROVADA.** Os 11 critérios do ROADMAP têm evidência. Fica pendente, fora dos seis casos, o
+NOVO-2 (500 com parâmetro vazio no `Content-Type`, anterior à fase), que espera decisão do Matheus.
+
+- Data: 2026-12-22. Commit: `27eecda`, branch `f16-mensagens-de-erro`, **com alterações não commitadas** (34
+  entradas em `git status --short`; nada no índice).
+- Versão medida: a final, depois da rodada de correção. `git diff HEAD -- src tests` e os hashes dos arquivos
+  novos de `src/` e `tests/` ficaram iguais do momento da atualização da cópia até o fim.
+- Uma primeira passada mediu a versão anterior à rodada (1565 testes, Stryker 96,17%). Só o smoke do BUG-4 é
+  reaproveitado dela: `DependencyInjection` e `SgsNonJsonResponseHandler` não mudaram depois.
+
+### Execução
+
+| Verificação | Resultado |
+|---|---|
+| `dotnet build --no-incremental`, Debug e Release | 0 warnings e 0 erros nas duas |
+| Cinco projetos, um de cada vez | **1639** verdes, 0 falhas, 0 ignorados. Nenhum teste falhou por lentidão |
+| `Skip` em `tests/` | só o comentário de `tests/Shared/PostgreSqlFixture.cs:35` |
+| Pacotes, projetos, `.github`, `Dockerfile`, Compose | sem diferença contra o `27eecda` e a `main` |
+
+| Projeto | Antes da fase | `27eecda` | Agora | Linha | Ramo |
+|---|---|---|---|---|---|
+| Domain | 600 | 665 | **813** | 98,30% | 100% |
+| Application | 221 | 222 | **226** | 95,60% | 98,24% |
+| Infrastructure | 180 | 180 | **189** | 99,14% | 98,48% |
+| Api | 126 | 319 | **403** | 99,49% | 96,42% |
+| Architecture | 8 | 8 | **8** | sem cobertura | sem cobertura |
+| **Total** | **1135** | **1394** | **1639** | | |
+
+Testes já existentes: as únicas linhas removidas são dois `InlineData` de corpo sem campo obrigatório (agora
+cobertos pelo comportamento novo) e o auxiliar de espera do teste de importação.
+
+**Stryker no Domain:** 96,22% (574 mortos, 11 timeout, 23 sobreviventes; antes 95,47%). Nenhum sobrevivente
+em `FixedIncomeAsset.cs`, o único arquivo do Domain mudado pelas correções. Os 23 estão em
+`IndexAccumulation.cs` (18), `Position.cs` (3) e `DecimalMath.cs` (2), em código que as correções não tocaram.
+
+### Os seis bugs: o teste falha sem a correção
+
+Na cópia da versão final, desfiz cada correção (versão do `27eecda` ou remoção do `catch`), rodei os testes do
+bug e restaurei. No fim, `src/` da cópia era idêntico ao do repositório.
+
+| Bug | O que foi desfeito | Falhas observadas |
+|---|---|---|
+| BUG-4, leitura do corpo | `SgsNonJsonResponseHandler` | 8 de 49 em Infrastructure, entre elas `Corpo_que_nunca_termina_...`, `Segunda_tentativa_devolve_as_cotacoes_...` e `Corpo_que_nao_termina_falha_o_primeiro_ciclo_...` (`No exception was thrown`) |
+| BUG-4, limites | `DependencyInjection` | `Cliente_do_sgs_espera_30_s_por_tentativa_e_120_s_no_total_...` (`Expected: 00:00:30`) |
+| BUG-5 | DTOs anuláveis e `.Value` nos casos de uso | 22 de 34 em `RequiredFieldMessagesTests` |
+| BUG-6 | `Enum.TryParse` de volta | 7 de 19 em `EnumNameMessagesTests`, 3 de 17 em `CreateAssetUseCaseTests` |
+| BUG-3 | `FixedIncomeAsset` | 101 de 148 em `FixedIncomeAssetCharacterTests`, 9 de 12 em `AssetTextCharacterTests` |
+| BUG-2 | `catch (BadHttpRequestException)` | 7 de 12 (`Expected: 413`, `Expected: 408`) |
+| BUG-2, NOVO-1 | `catch (IOException)` | `Tamanho_de_pedaco_que_nao_cabe_em_int_...` e `Corpo_chunked_com_tamanho_de_pedaco_grande_demais_da_400` |
+| BUG-1 | `catch (DecoderFallbackException)` | 3 de 4 em `BodyCharsetTests` |
+
+### Smoke
+
+PostgreSQL próprio (`f16v2-db`, porta 55470), um banco por versão com a mesma semente, migrations pela imagem
+`-migrator`. Imagem montada da árvore (porta 28200), API do `27eecda` publicada de `git archive` (28202) e
+imagem do GHCR da `main` `4a78c19` (28201). O Banco Central não foi consultado.
+
+**283 pedidos iguais nas três.** Só mudam de status os casos dos seis bugs. Nos pedidos de controle não houve
+diferença de status nem de `data` (ids normalizados); a única mensagem diferente do `27eecda` é
+`"rate": null`, que passou de "Confira a taxa..." para "Informe a taxa.", como pede a D-12.
+
+| Bug | `27eecda` e `main` | Agora (envelope, `fields`) |
+|---|---|---|
+| BUG-1, UTF-16 inválido nas três rotas | 500 | 400, D3, `[]`; UTF-16 válido continua 201 |
+| BUG-2, acima de 30 MB / corpo parado | 500 | 413 "Os dados enviados são grandes demais." / 408 D7, `[]` |
+| BUG-2, `chunked` com `ZZ`, `80000000`, `FFFFFFFF`, `100000000` | 500 | 400, D3, `[]` |
+| BUG-3, nulo em `name`/`issuer` | 500 | 400 com o campo |
+| BUG-3, controle, quebra de linha, direção do texto | 201 ou 200 | 400 "... tem um caractere que não pode ser usado. Digite de novo." |
+| Só invisíveis (27 pontos de código, inclusive U+17B4, U+2065, U+FFF0, U+E0000, U+E0FFF) | 201 ou 200 | 400 "Informe um nome com até 120 caracteres." (ou emissor) |
+| Visível com invisível no meio, emoji composto, grego | 201 | 201 |
+| BUG-5, sem `issueDate` | 201 ou 200 | 400 "Informe a data de emissão." |
+| BUG-5, `{}` de depósito ou sem `assetId` | 404 | 400, citando os campos |
+| BUG-6, `"Lci,Lca"`, `"1"`, `"+1"`, `"0"` | 201 | 400 com `assetType` ou `indexType` |
+
+- **Gravados antes das correções** (banco do `27eecda`, 61 investimentos com caracteres hoje recusados ou
+  emissão 0001): `GET` 200, depósito 201 e projeção por título 200 em todos; lista e resumo 200. O `PUT` que
+  mantém o nome com quebra de linha dá 400 no campo; com nome corrigido, 200.
+- **BUG-4 ao vivo**, com um SGS falso local que manda o cabeçalho e não termina o corpo: cada tentativa é
+  abortada em 30 s, há nova tentativa, e a falha "Falha ao importar as cotações de Cdi." sai no log depois de
+  cerca de 120 s. Com o corpo bom na segunda tentativa, a importação conclui (1 de CDI e 1 de IPCA). O
+  `27eecda` ficou mais de 190 s no primeiro pedido, sem retry nem log. As três APIs seguiram em `/health`.
+- **Log:** nenhuma linha `fail:` ou `crit:` na API depois dos 283 pedidos; 9 linhas "Corpo do pedido
+  recusado", uma por pedido de BUG-1 e BUG-2; o detalhe técnico aparece nas linhas `Resposta 400:`.
+- **Contrato:** `swagger.json` idêntico ao do `27eecda`. Contra a `main`: mesmas 9 rotas, 28 schemas, e 11
+  envelopes ganharam só `fields`.
+
+### Critérios do ROADMAP
+
+| Critério | Evidência | Resultado |
+|---|---|---|
+| Toda mensagem do inventário tem um teste com o texto exato e os `fields` | Script que procura em `tests/` o texto de cada linha A a E, inclusive A20, A21 e D9; as linhas com textos alternativos (B2, B11, C2, C10 a C12) conferidas por busca literal. Todos verdes | ATENDIDO |
+| Teste falha com identificador em inglês, GUID, chave ou ISO, e foi visto falhando com mensagem antiga | Troquei a A3 por "Rate deve ser maior que zero." na cópia: 2 falhas de 403, `Mensagem técnica em POST .../api/assets`; restaurado | ATENDIDO |
+| RN-06 com `issueDate` e `maturityDate`; erro sem campo e sucesso com lista vazia | `PUT` ao vivo: `fields ["issueDate","maturityDate"]`; 404, 413 e 201 com `[]` | ATENDIDO |
+| Período antes de 2020 diz a partir de quando há cotação | `from=2019-01-02` em `accumulated` e `monthly`: "Só temos o CDI a partir de janeiro de 2020." e o mesmo para a inflação (IPCA), `["from"]` | ATENDIDO |
+| O detalhe técnico aparece no log | `Resposta 400: Cotação de CDI ausente para 2026-05-12. A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ...` | ATENDIDO |
+| Status iguais aos de antes, com a exceção dos seis bugs | Comparação dos 283 pedidos contra `27eecda` e `main` | ATENDIDO |
+| Os seis bugs têm teste visto falhando antes da correção | Tabela "Os seis bugs: o teste falha sem a correção" | ATENDIDO |
+| `Sgs:BaseUrl` | Vazio, `abc`, `ftp://` com senha e `/caminho`: exit 1 com "Configuração inválida para Sgs:BaseUrl: ...", sem a senha no log. Ausente: o log mostra `https://api.bcb.gov.br/...` (nome apontado para 127.0.0.1 no contêiner). Com o valor: importação pelo SGS falso | ATENDIDO |
+| Só aditivo no contrato | Seção "Smoke", item Contrato; `SwaggerContractTests` verdes | ATENDIDO |
+| Build sem warning e testes verdes, 1135 ou mais | 0 warnings; 1639 verdes (local) | ATENDIDO |
+| Mutation score do Domain em 80% ou mais | 96,22% | ATENDIDO |
+
+### Regras novas e os testes que as cobrem
+
+| Regra (RN-21 e "Importação das cotações") | Testes |
+|---|---|
+| Campo obrigatório ausente ou `null` | `RequiredFieldMessagesTests`, `SwaggerContractTests` |
+| Um nome de enum por vez | `EnumNameMessagesTests`, `CreateAssetUseCaseTests` |
+| Caracteres de `name` e `issuer`; gravados continuam legíveis | `FixedIncomeAssetCharacterTests`, `AssetTextCharacterTests` |
+| Corpo grande, parado, malformado ou com charset que não bate | `RejectedBodyKestrelTests`, `ExceptionHandlingMiddlewareRejectedBodyTests`, `BodyCharsetTests` |
+| Limite de tempo cobre o corpo do SGS; 30 s e 120 s | `SgsNonJsonResponseHandlerTests`, `IndexRatesImportIntegrationTests`, `DependencyInjectionTests` |
+
+### Pendências e o que não foi verificado
+
+- **NOVO-2** (`Content-Type` com parâmetro vazio dá 500): anterior à fase, fora dos seis casos, registrado no
+  ROADMAP para decisão. Não o reproduzi nesta revalidação.
+- Os demais limites estão nas "Pendências herdadas da F16" do ROADMAP.
+- "O ciclo seguinte roda sem reiniciar" não foi visto ao vivo (são 6 horas); quem cobre é o teste do job, que
+  falhou sem a correção.
+- CI, PR e imagem no GHCR: não há push. `docker compose` não foi usado, para não tomar os contêineres
+  existentes; a imagem foi montada e executada com nomes próprios.
+- Ao fechar a fase: o README e o parágrafo "Status" da F16 no ROADMAP ainda citam 1394 testes e 95,47%.

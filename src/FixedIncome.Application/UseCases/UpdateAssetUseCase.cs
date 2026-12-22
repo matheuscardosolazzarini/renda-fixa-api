@@ -38,9 +38,9 @@ public class UpdateAssetUseCase : IUpdateAssetUseCase
             asset.Update(
                 request.Name,
                 request.Issuer,
-                request.Rate,
-                request.IssueDate,
-                request.MaturityDate,
+                request.Rate!.Value,
+                request.IssueDate!.Value,
+                request.MaturityDate!.Value,
                 hasPositions);
 
             await _assetRepository.UpdateAsync(asset);
