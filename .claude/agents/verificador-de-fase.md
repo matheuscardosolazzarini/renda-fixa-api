@@ -19,8 +19,8 @@ verificação.
    Domain e Application acima de 80%.
 4. Quando a fase mexe na API ou no banco: `docker compose up -d --build`, chamadas aos
    endpoints novos e alterados, e `docker compose down` no fim.
-5. Na F8 em diante, confira também o pipeline no GitHub Actions (`gh run list`, `gh run view`)
-   quando a fase depender dele.
+5. Confira também o pipeline no GitHub Actions (`gh run list`, `gh run view`) quando a fase
+   depender dele.
 6. Percorra cada critério da fase em `docs/ROADMAP.md` e cada regra nova da especificação.
    Critério sem evidência é critério não atendido.
 

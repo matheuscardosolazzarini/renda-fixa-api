@@ -13,9 +13,9 @@ seguintes.
 Ao final de cada alteração, rode `dotnet build` e `dotnet test` e corrija o que falhar.
 
 A v2 (F7 em diante) segue a ordem e os critérios de `docs/ROADMAP.md` e é conduzida pelo
-comando `/executar-fase F7` (ou F8, F9, F10, F11), que coordena os agentes de
-`.claude/agents/`. Nenhuma fase da v2 começa com item da seção "Decisões em aberto" da
-especificação pendente para ela.
+comando `/executar-fase`, com a fase como argumento (ex.: `/executar-fase F16`), que coordena
+os agentes de `.claude/agents/`. Nenhuma fase da v2 começa com item da seção "Decisões em
+aberto" da especificação pendente para ela.
 
 ## Idioma
 
@@ -39,8 +39,8 @@ de uso.
 **Controller** herda `ControllerBase` e retorna `StatusCode(response.StatusCode, response)`.
 Não contém regra de negócio: valida a rota, chama o caso de uso, devolve a resposta.
 
-**Resposta** encapsulada em `ApiResponse<T>`, com fábricas para Success, BadRequest,
-NotFound e InternalError.
+**Resposta** encapsulada em `ApiResponse<T>`, criada pelas fábricas da própria classe (`Ok`,
+`Created`, `NoContent`, `BadRequest`, `NotFound`, `Conflict`, `Error`, `InternalError`).
 
 **Caso de uso** implementa uma interface, recebe as dependências por construtor e
 retorna `ApiResponse<T>`.
@@ -62,8 +62,7 @@ xUnit no padrão AAA, com as três seções visualmente separadas.
 Não use Moq nem qualquer biblioteca de mock. Dublês são classes stub declaradas
 `private sealed` dentro do próprio arquivo de teste.
 
-Testes de repositório usam DbContext InMemory até a F8. A partir da F9, passam a rodar
-contra PostgreSQL real com Testcontainers.
+Testes de repositório rodam contra PostgreSQL real com Testcontainers.
 
 Nomeie os testes descrevendo o comportamento esperado, não o método chamado.
 Cada regra de negócio da especificação precisa de teste, incluindo os casos de

@@ -19,8 +19,8 @@ Leia o arquivo cru só nas linhas que o grafo apontou.
    da spec. Antecipação de fase seguinte é achado, não adiantamento.
 2. **Camadas.** `Api → Application → Domain`; `Infrastructure` implementa interfaces de
    `Application`; `Domain` sem referência a projeto nem pacote
-   (`dotnet list src/FixedIncome.Domain reference` e `package`). A partir da F9, os testes de
-   arquitetura precisam passar.
+   (`dotnet list src/FixedIncome.Domain reference` e `package`). Os testes de
+   `FixedIncome.Architecture.Tests` precisam passar.
 3. **Pacotes.** Todo pacote novo precisa estar autorizado e justificado na spec.
 4. **Padrões do CLAUDE.md.** `ApiResponse<T>`, controller sem regra de negócio, entidade
    herdando `BaseEntity` com invariantes no domínio, configuração com `HasColumnName` em

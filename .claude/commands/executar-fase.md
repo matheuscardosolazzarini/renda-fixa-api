@@ -1,20 +1,21 @@
 ---
-description: Conduz uma fase da v2 (F7 a F16) do início ao fim, com spec revisada por especialista, testes antes do código, revisões e verificação independente.
+description: Conduz uma fase do ROADMAP do início ao fim, com spec revisada por especialista, testes antes do código, revisões e verificação independente.
 argument-hint: F7
 ---
 
 # Executar a fase $ARGUMENTS
 
-Você é o orquestrador. Você não implementa: delega aos agentes de `.claude/agents/`,
-confere o que voltou e decide se a fase avança. Siga as etapas na ordem. Uma etapa com
-`PARE` só continua depois da resposta do Matheus.
+Você é o orquestrador: delega os passos aos agentes de `.claude/agents/`, confere o que
+voltou e decide se a fase avança. Correção trivial (import, formatação) você faz direto e
+registra no relatório; qualquer coisa além disso vai para o `implementador`. Siga as etapas
+na ordem. Uma etapa com `PARE` só continua depois da resposta do Matheus.
 
 ## Quem faz o quê
 
 | Agente | Modelo | Papel | Quando |
 |---|---|---|---|
 | `especialista-renda-fixa` | Opus | regra de mercado correta, casos de referência, auditoria de cálculo | specs e implementação com cálculo (F7, e qualquer fase que toque cálculo) |
-| `revisor-arquitetura` | Opus | camadas, convenções, escopo, qualidade dos testes | toda fase, depois da implementação; em F8, F9, F11, F12, F13, F14, F15 e F16, também na spec |
+| `revisor-arquitetura` | Opus | camadas, convenções, escopo, qualidade dos testes | toda fase, depois da implementação; da F8 em diante, também na spec |
 | `implementador` | Sonnet (Haiku em passo mecânico) | testes primeiro, depois código, um passo por vez | cada passo e cada correção |
 | `verificador-de-fase` | Sonnet | build, testes, cobertura, smoke, critério a critério | fim da fase |
 | `qa-exploratorio` | Opus no roteiro, Sonnet na execução | uso da API como caixa-preta, bugs fora da spec | depois da verificação |
@@ -25,20 +26,19 @@ controller que só repassa. Nesses, chame o `implementador` com o modelo Haiku. 
 cálculo, regra ou decisão de desenho fica com o Sonnet.
 
 Ao chamar um agente que vai explorar código, inclua no prompt: "use `graphify query` antes
-de buscar ou abrir arquivos, quando `graphify-out/graph.json` existir".
+de buscar ou abrir arquivos, quando `graphify-out/graph.json` existir". O
+`especialista-renda-fixa` não tem Bash: para ele, indique os arquivos a ler.
 
 ## Etapa 0 — Pré-condições (se alguma falhar, PARE e explique)
 
 1. `$ARGUMENTS` é uma fase de `docs/ROADMAP.md`.
-2. A fase anterior está com todos os critérios marcados no ROADMAP. Para a F7, a seção
-   "Antes de começar" está toda marcada. Para a F11, a fase anterior é a F9: a F10 é
-   opcional e não bloqueia. Para a F12, a fase anterior também é a F9: a F10 é opcional e a
-   validação ao vivo da F11 foi adiada pelo Matheus em 26/11/2026, então nenhuma das duas bloqueia.
+2. A fase anterior está com todos os critérios marcados no ROADMAP. A F10 (opcional) e a F11
+   (validação ao vivo adiada pelo Matheus em 26/11/2026) não bloqueiam.
 3. Nenhum item de "Decisões em aberto" em `docs/ESPECIFICACAO.md` está pendente para esta
    fase.
 4. A árvore está atualizada com o remoto (`git fetch` e `git status -sb`) e não tem
-   alterações fora de `docs/`, `.claude/`, `AGENTS.md` e `.gitignore`. Alterações nesses lugares são a preparação da
-   fase (spec, revisão, ajustes de agentes) e entram no commit da fase.
+   alterações fora de `docs/`, `.claude/` e `.gitignore`. Alterações nesses lugares são a
+   preparação da fase (spec, revisão, ajustes de agentes) e entram no commit da fase.
 5. Linha de base: `dotnet build` e `dotnet test` verdes. Anote a contagem de testes.
 6. Se `graphify-out/graph.json` não existir ou estiver desatualizado, rode `graphify update .`.
 
@@ -55,15 +55,15 @@ esteja neles.
 ## Etapa 2 — Revisão da spec
 
 - Fase com cálculo: `especialista-renda-fixa` em modo revisão.
-- F8, F9, F11, F12, F13, F14, F15 e F16: `revisor-arquitetura` revisando a spec.
+- Da F8 em diante: `revisor-arquitetura` revisando a spec.
 
 Incorpore os achados `bloqueante` e `importante`. Os que você não incorporar, liste com o
 motivo.
 
 ## Etapa 3 — Casos de referência (só fases com cálculo)
 
-`especialista-renda-fixa` em modo oráculo escreve a seção "Casos de referência" da spec.
-Esses valores são os esperados dos testes.
+`especialista-renda-fixa` em modo oráculo devolve a seção "Casos de referência" e você a
+grava na spec, sem mudar os valores. Eles são os esperados dos testes.
 
 **PARE.** Mostre ao Matheus o resumo da spec, os achados não incorporados e os casos de
 referência. Só continue com a aprovação dele.
@@ -97,7 +97,14 @@ baixa ficam registrados no `QA-$ARGUMENTS.md` e entram no relatório de fechamen
 
 ## Etapa 7 — Revisão de fase
 
-Rode a skill `revisao-de-fase` e anexe o relatório.
+Rode a skill `revisao-de-fase` e anexe o relatório, sem repetir o que as etapas 5 e 6 já
+conferiram: escopo, camadas, pacotes e resíduos vêm do relatório do `revisor-arquitetura`; build,
+testes e regras cobertas, do `verificador-de-fase`. Se o código mudou depois de um desses
+relatórios, refaça só os itens afetados.
+
+Confira você mesmo o que nenhum dos dois cobre: arquivo de template não removido, comentário que
+só repete o nome do identificador, decisões tomadas durante a fase que não estavam na spec e a
+sugestão de mensagem de commit.
 
 ## Etapa 8 — Fechamento
 
