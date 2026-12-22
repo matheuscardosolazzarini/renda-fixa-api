@@ -24,7 +24,7 @@ public class GetAssetByIdUseCase : IGetAssetByIdUseCase
 
         if (asset is null)
         {
-            return ApiResponse<AssetResponse>.NotFound($"Título com id {id} não encontrado.");
+            return AssetNotFound.Response<AssetResponse>(id);
         }
 
         return ApiResponse<AssetResponse>.Ok(AssetResponse.FromEntity(asset));

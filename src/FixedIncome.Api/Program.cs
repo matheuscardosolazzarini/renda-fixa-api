@@ -1,11 +1,16 @@
 using System.Text.Json.Serialization;
+using FixedIncome.Api.Errors;
+using FixedIncome.Api.Filters;
+using FixedIncome.Api.Formatters;
 using FixedIncome.Api.Middleware;
 using FixedIncome.Application;
 using FixedIncome.Application.Common;
 using FixedIncome.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using System.Globalization;
 using System.Threading.RateLimiting;
 
@@ -61,8 +66,41 @@ foreach (var networkValue in knownNetworkValues)
     }
 }
 
+// Sem a chave, o provedor usa o Banco Central. Presente e inválida (inclusive vazia) derruba a
+// partida mesmo com a importação desligada. A mensagem não repete o valor, que pode ter credencial.
+const string sgsBaseUrlConfigurationKey = "Sgs:BaseUrl";
+var sgsBaseUrlValue = builder.Configuration[sgsBaseUrlConfigurationKey];
+Uri? sgsBaseAddress = null;
+if (sgsBaseUrlValue is not null)
+{
+    // O esquema precisa ser conferido: no Linux, "/caminho" vira uma URI absoluta file://.
+    if (!Uri.TryCreate(sgsBaseUrlValue, UriKind.Absolute, out var sgsUri)
+        || (sgsUri.Scheme != Uri.UriSchemeHttp && sgsUri.Scheme != Uri.UriSchemeHttps))
+    {
+        Console.Error.WriteLine(
+            $"Configuração inválida para {sgsBaseUrlConfigurationKey}: informe uma URL absoluta http ou https.");
+        return 1;
+    }
+
+    // Usuário e senha saem porque o log do HttpClient grava a URL inteira, e eles nem vão ao servidor.
+    // Sem a barra final o HttpClient descartaria o último trecho do caminho.
+    var sgsUriBuilder = new UriBuilder(sgsUri)
+    {
+        UserName = string.Empty,
+        Password = string.Empty,
+        Query = string.Empty,
+        Fragment = string.Empty
+    };
+    if (!sgsUriBuilder.Path.EndsWith('/'))
+    {
+        sgsUriBuilder.Path += "/";
+    }
+
+    sgsBaseAddress = sgsUriBuilder.Uri;
+}
+
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddInfrastructure(connectionString, sgsBaseAddress);
 builder.Services.AddIndexRatesImportJob(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddRateLimiter(options =>
@@ -98,7 +136,7 @@ builder.Services.AddRateLimiter(options =>
                 .ToString(CultureInfo.InvariantCulture);
         }
 
-        var message = $"Limite de {writesPerMinute} escritas por minuto atingido. Tente novamente em instantes.";
+        const string message = "Foram muitas alterações em pouco tempo. Espere um minuto e tente de novo.";
         await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Error(429, message), cancellationToken);
     };
 });
@@ -123,8 +161,17 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 // Enums saem como texto no JSON, alinhado à decisão de persistir enums como texto no
 // banco: um valor inserido no meio do enum (ex.: nova posição em AssetType) não pode
 // mudar silenciosamente o contrato numérico da API.
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Filters.Add<ErrorDetailLoggingFilter>())
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// O leitor de JSON padrão é trocado por um que recusa o Content-Type que ele não conseguiria ler.
+builder.Services.AddOptions<MvcOptions>().Configure<IOptions<JsonOptions>, ILogger<SystemTextJsonInputFormatter>>(
+    (options, json, logger) =>
+    {
+        var index = options.InputFormatters.IndexOf(
+            options.InputFormatters.OfType<SystemTextJsonInputFormatter>().Single());
+        options.InputFormatters[index] = new ReadableContentTypeJsonInputFormatter(json.Value, logger);
+    });
 
 // Sem isso, o contrato ApiResponse<T> só vale para o que passa pelo model binding: falha de
 // desserialização, GUID/data inválidos na rota ou query e campo obrigatório ausente cairiam
@@ -137,66 +184,7 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
     // Com o mapeamento desligado eles saem vazios e o UseStatusCodePages abaixo escreve o envelope.
     options.SuppressMapClientErrors = true;
 
-    options.InvalidModelStateResponseFactory = context =>
-    {
-        var fieldMessages = new List<string>();
-        var hasBodyLevelFailure = false;
-
-        foreach (var (key, entry) in context.ModelState)
-        {
-            if (entry is null || entry.Errors.Count == 0)
-            {
-                continue;
-            }
-
-            // "", "request" e "$" descrevem o corpo como um todo — parâmetro [FromBody] não
-            // preenchido ou JSON estruturalmente ilegível, sem um campo específico a apontar
-            // — não um campo do DTO. Tratados à parte, sem usar a mensagem original do
-            // ASP.NET Core.
-            if (key is "" or "request" or "$")
-            {
-                hasBodyLevelFailure = true;
-                continue;
-            }
-
-            // Chaves "$.campo" vêm de falha de conversão de tipo dentro do corpo JSON; as
-            // demais são nome de propriedade (validação) ou de parâmetro de rota/query.
-            var fieldName = key.StartsWith("$.", StringComparison.Ordinal) ? key[2..] : key;
-
-            foreach (var error in entry.Errors)
-            {
-                // A mensagem original do ASP.NET Core não é reaproveitada em nenhum ramo:
-                // para "required" ela já é previsível, e para os demais casos (GUID/data
-                // inválidos, falha de conversão de tipo) ela é a mensagem bruta do parser —
-                // pode incluir path interno e nome completo do tipo .NET do DTO, que não
-                // pode vazar. Em ambos os ramos, o nome do campo (a informação realmente
-                // útil) já foi extraído da chave do ModelState acima.
-                var fieldMessage = error.ErrorMessage.Contains("is required", StringComparison.OrdinalIgnoreCase)
-                    ? $"O campo '{fieldName}' é obrigatório."
-                    : $"O valor do campo '{fieldName}' é inválido.";
-
-                fieldMessages.Add(fieldMessage);
-            }
-        }
-
-        fieldMessages = fieldMessages.Distinct().ToList();
-
-        // Uma mensagem específica por campo é sempre mais útil que a genérica de corpo
-        // malformado, então a genérica só aparece quando nenhum campo específico pôde ser
-        // identificado — evita repetir a mesma causa de duas formas diferentes (ex.: "corpo
-        // malformado" e "campo assetId inválido" para a mesma requisição).
-        List<string> messages = fieldMessages.Count > 0
-            ? fieldMessages
-            : hasBodyLevelFailure
-                ? ["O corpo da requisição está ausente ou malformado."]
-                : ["Requisição inválida."];
-
-        var message = string.Join(" ", messages);
-
-        var response = ApiResponse<object>.BadRequest(message);
-
-        return new ObjectResult(response) { StatusCode = response.StatusCode };
-    };
+    options.InvalidModelStateResponseFactory = InvalidModelStateResponse.Create;
 });
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -204,6 +192,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new() { Title = "FixedIncome API", Version = "v1" });
+    options.SchemaFilter<RequiredValueSchemaFilter>();
 });
 
 var app = builder.Build();
@@ -234,15 +223,7 @@ app.UseStatusCodePages(async statusCodeContext =>
     var httpContext = statusCodeContext.HttpContext;
     var statusCode = httpContext.Response.StatusCode;
 
-    var message = statusCode switch
-    {
-        StatusCodes.Status404NotFound => "Recurso não encontrado.",
-        StatusCodes.Status405MethodNotAllowed => "Método HTTP não permitido para este recurso.",
-        StatusCodes.Status415UnsupportedMediaType => "Tipo de conteúdo não suportado. Envie o corpo como application/json.",
-        _ => "Não foi possível processar a requisição."
-    };
-
-    await httpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Error(statusCode, message));
+    await httpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Error(statusCode, StatusCodeMessage.For(statusCode)));
 });
 
 app.UseRateLimiter();

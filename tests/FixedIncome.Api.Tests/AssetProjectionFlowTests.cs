@@ -89,7 +89,7 @@ public class AssetProjectionFlowTests(PostgreSqlFixture postgres) : ApiTestBase(
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal($"Título com id {id} não encontrado.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Não encontramos este investimento.", json.RootElement.GetProperty("message").GetString());
         Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("data").ValueKind);
     }
 
@@ -109,8 +109,12 @@ public class AssetProjectionFlowTests(PostgreSqlFixture postgres) : ApiTestBase(
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "Data 2051-06-01 fora do período coberto pelo calendário (2020-01-01 a 2050-12-31).",
+            "Não foi possível calcular o investimento \"CDB Banco X\". "
+            + "Só calculamos datas entre 01/01/2020 e 31/12/2050. Escolha outra data.",
             json.RootElement.GetProperty("message").GetString());
+        Assert.Equal(
+            ["referenceDate"],
+            json.RootElement.GetProperty("fields").EnumerateArray().Select(f => f.GetString()));
         Assert.Equal(JsonValueKind.Null, json.RootElement.GetProperty("data").ValueKind);
     }
 

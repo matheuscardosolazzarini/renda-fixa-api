@@ -63,7 +63,7 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O campo 'from' é obrigatório.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Informe a data inicial.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O campo 'to' é obrigatório.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Informe a data final.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Theory]
@@ -93,7 +93,7 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O valor do campo 'indexType' é inválido.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Só temos cotações do CDI e da inflação (IPCA).", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "Não há cotação de CDI publicada no período de 2026-09-01 a 2026-10-01.",
+            "Ainda não temos cotações do CDI. Tente de novo mais tarde.",
             json.RootElement.GetProperty("message").GetString());
     }
 
@@ -124,8 +124,7 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "O período de 2026-09-24 a 2026-09-24 está vazio: no CDI a data final não entra no "
-            + "acumulado, então to precisa ser posterior a from.",
+            "No CDI, a data final precisa ser depois da data inicial.",
             json.RootElement.GetProperty("message").GetString());
     }
 
@@ -138,7 +137,7 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("Só há cotação para CDI e IPCA.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Só temos cotações do CDI e da inflação (IPCA).", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -160,7 +159,7 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "O fator de crescimento está fora do intervalo representável.",
+            "O resultado é grande demais para ser calculado.",
             json.RootElement.GetProperty("message").GetString());
     }
 

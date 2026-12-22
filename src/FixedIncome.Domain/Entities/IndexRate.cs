@@ -8,6 +8,9 @@ namespace FixedIncome.Domain.Entities;
 // caso de uso de importação, porque a entidade não conhece o calendário.
 public class IndexRate : BaseEntity
 {
+    // Início das séries do CDI e do IPCA: a importação parte daqui e não há dado anterior.
+    public static readonly DateOnly SeriesStart = new(2020, 1, 1);
+
     public IndexType IndexType { get; private set; }
     public DateOnly ReferenceDate { get; private set; }
     public decimal Value { get; private set; }

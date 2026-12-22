@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using FixedIncome.Domain.Common;
 using FixedIncome.Domain.Enums;
 
@@ -64,7 +65,8 @@ public class FixedIncomeAsset : BaseEntity
     {
         if (hasPositions && (issueDate != IssueDate || maturityDate != MaturityDate))
         {
-            throw new DomainException("Não é possível alterar IssueDate ou MaturityDate de um título com aportes.");
+            throw new DomainException("Este investimento tem depósitos, então a emissão e o vencimento não podem mudar.",
+                fields: [nameof(issueDate), nameof(maturityDate)]);
         }
 
         EnsureValid(name, issuer, IndexType, rate, issueDate, maturityDate);
@@ -84,46 +86,75 @@ public class FixedIncomeAsset : BaseEntity
         DateOnly issueDate,
         DateOnly maturityDate)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 120)
+        if (IsBlank(name) || name.Length > 120)
         {
-            throw new DomainException("Name deve ser não vazio e ter até 120 caracteres.");
+            throw new DomainException("Informe um nome com até 120 caracteres.", fields: [nameof(name)]);
         }
 
-        if (string.IsNullOrWhiteSpace(issuer) || issuer.Length > 120)
+        if (IsBlank(issuer) || issuer.Length > 120)
         {
-            throw new DomainException("Issuer deve ser não vazio e ter até 120 caracteres.");
+            throw new DomainException("Informe um banco ou emissor com até 120 caracteres.", fields: [nameof(issuer)]);
+        }
+
+        if (HasRefusedCharacter(name))
+        {
+            throw new DomainException("O nome tem um caractere que não pode ser usado. Digite de novo.", fields: [nameof(name)]);
+        }
+
+        if (HasRefusedCharacter(issuer))
+        {
+            throw new DomainException("O banco ou emissor tem um caractere que não pode ser usado. Digite de novo.", fields: [nameof(issuer)]);
         }
 
         if (rate <= 0)
         {
-            throw new DomainException("Rate deve ser maior que zero.");
+            throw new DomainException("A taxa precisa ser maior que zero.", fields: [nameof(rate)]);
         }
 
         var rateLimit = indexType switch
         {
-            IndexType.PreFixed => PreFixedRateLimit,
-            IndexType.Ipca => IpcaRateLimit,
-            IndexType.Cdi => CdiRateLimit,
-            // IndexType invÃ¡lido Ã© recusado pela API; o domÃ­nio nÃ£o inventa teto para ele.
-            _ => (decimal?)null
+            IndexType.PreFixed => (Limit: PreFixedRateLimit, Suffix: "% ao ano"),
+            IndexType.Ipca => (IpcaRateLimit, Suffix: "% ao ano acima da inflação (IPCA)"),
+            IndexType.Cdi => (CdiRateLimit, Suffix: "% do CDI"),
+            // IndexType inválido é recusado pela API; o domínio não inventa teto para ele.
+            _ => ((decimal Limit, string Suffix)?)null
         };
 
-        if (rateLimit.HasValue && rate > rateLimit.Value)
+        if (rateLimit is { } ceiling && rate > ceiling.Limit)
         {
             throw new DomainException(
-                $"Rate deve ser no máximo {rateLimit.Value.ToString("0", CultureInfo.InvariantCulture)} para títulos indexados a {indexType}.");
+                $"A taxa pode ser no máximo {PtBrText.Number(ceiling.Limit)}{ceiling.Suffix}.",
+                fields: [nameof(rate)]);
         }
 
         if (decimal.Round(rate, RateDecimalPlaces) != rate)
         {
-            throw new DomainException($"Rate deve ter no máximo {RateDecimalPlaces} casas decimais.");
+            throw new DomainException($"A taxa pode ter no máximo {RateDecimalPlaces} casas decimais.", fields: [nameof(rate)]);
         }
 
         if (maturityDate <= issueDate)
         {
-            throw new DomainException("MaturityDate deve ser posterior a IssueDate.");
+            throw new DomainException("O vencimento precisa ser depois da emissão.", fields: [nameof(maturityDate)]);
         }
     }
+
+    // RN-21: texto em que não se vê nada conta como vazio.
+    private static bool IsBlank(string? text) =>
+        text is null || text.EnumerateRunes().All(rune => Rune.IsWhiteSpace(rune) || IsInvisible(rune));
+
+    // Formato (Cf), U+2800 e os Default_Ignorable_Code_Point que não são Cf.
+    private static bool IsInvisible(Rune rune) =>
+        Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format
+        || rune.Value is 0x034F or 0x115F or 0x1160 or 0x17B4 or 0x17B5 or (>= 0x180B and <= 0x180F) or 0x2065
+            or 0x2800 or 0x3164 or (>= 0xFE00 and <= 0xFE0F) or 0xFFA0 or (>= 0xFFF0 and <= 0xFFF8)
+            or (>= 0xE0000 and <= 0xE0FFF);
+
+    // RN-21: controle (Cc), separadores de linha e de parágrafo e os que mudam a direção do
+    // texto (Bidi_Control). Os demais invisíveis passam, porque os emojis compostos usam alguns.
+    private static bool HasRefusedCharacter(string text) =>
+        text.EnumerateRunes().Any(rune => Rune.IsControl(rune)
+            || rune.Value is 0x2028 or 0x2029 or 0x061C or 0x200E or 0x200F
+                or (>= 0x202A and <= 0x202E) or (>= 0x2066 and <= 0x2069));
 
     public bool IsTaxExempt()
     {

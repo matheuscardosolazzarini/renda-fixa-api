@@ -84,7 +84,7 @@ public record PortfolioSummary(
         }
         catch (OverflowException)
         {
-            throw new DomainException(DecimalMath.OverflowMessage);
+            throw DecimalMath.Overflow();
         }
     }
 

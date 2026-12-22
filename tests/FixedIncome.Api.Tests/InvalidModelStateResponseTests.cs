@@ -22,7 +22,7 @@ public class InvalidModelStateResponseTests(PostgreSqlFixture postgres) : ApiTes
         using var json = await ReadJsonAsync(response);
         Assert.Equal(400, json.RootElement.GetProperty("statusCode").GetInt32());
         Assert.Equal(
-            "O corpo da requisição está ausente ou malformado.",
+            "Não conseguimos ler os dados enviados. Confira e tente de novo.",
             json.RootElement.GetProperty("message").GetString());
     }
 
@@ -40,12 +40,12 @@ public class InvalidModelStateResponseTests(PostgreSqlFixture postgres) : ApiTes
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "O corpo da requisição está ausente ou malformado.",
+            "Não conseguimos ler os dados enviados. Confira e tente de novo.",
             json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
-    public async Task Campo_obrigatorio_ausente_preserva_o_nome_do_campo_em_portugues()
+    public async Task Campo_obrigatorio_ausente_cita_o_rotulo_do_campo()
     {
         // Arrange
         var request = new
@@ -64,11 +64,11 @@ public class InvalidModelStateResponseTests(PostgreSqlFixture postgres) : ApiTes
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O campo 'Name' é obrigatório.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Informe o nome.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
-    public async Task Guid_invalido_na_rota_preserva_o_nome_do_parametro_em_portugues()
+    public async Task Guid_invalido_na_rota_cita_o_rotulo_do_parametro()
     {
         // Act
         var response = await Client.GetAsync("/api/assets/nao-e-um-guid");
@@ -76,11 +76,11 @@ public class InvalidModelStateResponseTests(PostgreSqlFixture postgres) : ApiTes
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O valor do campo 'id' é inválido.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Confira o código: o valor enviado não é válido.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
-    public async Task Guid_invalido_dentro_do_corpo_preserva_o_nome_do_campo_sem_vazar_tipo_dotnet()
+    public async Task Guid_invalido_dentro_do_corpo_cita_o_rotulo_do_campo_sem_vazar_tipo_dotnet()
     {
         // Arrange
         var request = new { assetId = "nao-e-um-guid", investedAmount = 1000, applicationDate = "2025-06-01" };
@@ -92,13 +92,13 @@ public class InvalidModelStateResponseTests(PostgreSqlFixture postgres) : ApiTes
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O valor do campo 'assetId' é inválido.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Confira o investimento: o valor enviado não é válido.", json.RootElement.GetProperty("message").GetString());
         Assert.DoesNotContain("CreatePositionRequest", content);
         Assert.DoesNotContain("Path:", content);
     }
 
     [Fact]
-    public async Task Data_de_referencia_em_formato_invalido_preserva_o_nome_do_parametro_em_portugues()
+    public async Task Data_de_referencia_em_formato_invalido_cita_o_rotulo_do_parametro()
     {
         // Arrange
         var positionId = Guid.NewGuid();
@@ -110,6 +110,6 @@ public class InvalidModelStateResponseTests(PostgreSqlFixture postgres) : ApiTes
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "O valor do campo 'referenceDate' é inválido.", json.RootElement.GetProperty("message").GetString());
+            "Confira a data: o valor enviado não é válido.", json.RootElement.GetProperty("message").GetString());
     }
 }

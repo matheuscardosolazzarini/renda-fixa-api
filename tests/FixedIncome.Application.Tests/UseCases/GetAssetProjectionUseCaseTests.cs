@@ -39,7 +39,7 @@ public class GetAssetProjectionUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", response.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", response.Message);
     }
 
     // Caso 29 (12a do contrato para o front): dois aportes do mesmo CDB PreFixed 10% a.a., R$ 1.000
@@ -178,7 +178,7 @@ public class GetAssetProjectionUseCaseTests
 
         // Assert
         Assert.Equal(404, response.StatusCode);
-        Assert.Equal($"Título com id {id} não encontrado.", response.Message);
+        Assert.Equal("Não encontramos este investimento.", response.Message);
         Assert.Null(response.Data);
     }
 
@@ -267,9 +267,13 @@ public class GetAssetProjectionUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            $"Posição {position.Id} (título 'Título Teste'): Cotação de CDI ausente para 2025-04-02. "
-            + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
+            "Não foi possível calcular o investimento \"Título Teste\". "
+            + "Não temos a cotação do CDI de 02/04/2025. Escolha uma data até esse dia.",
             response.Message);
+        Assert.Equal(
+            $"Depósito {position.Id}: Cotação de CDI ausente para 2025-04-02. "
+            + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
+            response.LogDetail);
     }
 
     private static void AssertTotaisZerados(AssetProjectionResponse data)

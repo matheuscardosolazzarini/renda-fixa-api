@@ -129,7 +129,7 @@ public class IndexAccumulationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de CDI ausente para 2026-11-18.", exception.Message);
+        Assert.Equal("Não temos a cotação do CDI de 18/11/2026. Escolha outro período.", exception.Message);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public class IndexAccumulationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("A data inicial não pode ser posterior à data final.", exception.Message);
+        Assert.Equal("A data inicial não pode ser depois da data final.", exception.Message);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class IndexAccumulationCdiTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "Não há cotação de CDI publicada no período de 2026-11-23 a 2026-11-26.", exception.Message);
+            "Não há cotação do CDI entre 23/11/2026 e 25/11/2026. Escolha outro período.", exception.Message);
     }
 
     [Fact]
@@ -173,8 +173,7 @@ public class IndexAccumulationCdiTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "O período de 2026-11-17 a 2026-11-17 está vazio: no CDI a data final não entra no "
-            + "acumulado, então to precisa ser posterior a from.",
+            "No CDI, a data final precisa ser depois da data inicial.",
             exception.Message);
     }
 
@@ -189,7 +188,7 @@ public class IndexAccumulationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.StartsWith("O período de 2026-11-17 a 2026-11-17 está vazio", exception.Message);
+        Assert.Equal("No CDI, a data final precisa ser depois da data inicial.", exception.Message);
     }
 
     [Fact]
@@ -204,7 +203,7 @@ public class IndexAccumulationCdiTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "Não há cotação de CDI publicada no período de 2026-11-21 a 2026-11-22.", exception.Message);
+            "Não há cotação do CDI em 21/11/2026. Escolha outro período.", exception.Message);
     }
 
     [Fact]
@@ -219,7 +218,7 @@ public class IndexAccumulationCdiTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "Não há cotação de CDI publicada no período de 2026-11-16 a 2026-11-19.", exception.Message);
+            "Ainda não temos cotações do CDI. Tente de novo mais tarde.", exception.Message);
     }
 
     [Fact]
@@ -233,6 +232,6 @@ public class IndexAccumulationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("fora do período coberto pelo calendário", exception.Message);
+        Assert.Contains("Só temos o CDI a partir de janeiro de 2020.", exception.Message);
     }
 }

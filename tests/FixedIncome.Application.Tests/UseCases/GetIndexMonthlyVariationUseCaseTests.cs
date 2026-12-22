@@ -48,7 +48,7 @@ public class GetIndexMonthlyVariationUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Só há cotação para CDI e IPCA.", response.Message);
+        Assert.Equal("Só temos cotações do CDI e da inflação (IPCA).", response.Message);
         Assert.Equal(0, harness.RepositoryCalls);
     }
 
@@ -64,7 +64,7 @@ public class GetIndexMonthlyVariationUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("A data inicial não pode ser posterior à data final.", response.Message);
+        Assert.Equal("A data inicial não pode ser depois da data final.", response.Message);
         Assert.Equal(0, harness.RepositoryCalls);
     }
 
@@ -81,8 +81,7 @@ public class GetIndexMonthlyVariationUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            "O período de 2026-11-17 a 2026-11-17 está vazio: no CDI a data final não entra no "
-            + "acumulado, então to precisa ser posterior a from.",
+            "No CDI, a data final precisa ser depois da data inicial.",
             response.Message);
         Assert.Equal(0, harness.RepositoryCalls);
     }
@@ -102,8 +101,7 @@ public class GetIndexMonthlyVariationUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            "O período não pode passar de 120 meses: com início em 2016-12-15, "
-            + "a data final vai até 2026-12-15.",
+            "O período pode ter no máximo 10 anos. Começando em 15/12/2016, a data final vai até 15/12/2026.",
             response.Message);
         Assert.Equal(0, harness.RepositoryCalls);
     }
@@ -195,7 +193,7 @@ public class GetIndexMonthlyVariationUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Cotação de CDI ausente para 2026-11-17.", response.Message);
+        Assert.Equal("Não temos a cotação do CDI de 17/11/2026. Escolha outro período.", response.Message);
     }
 
     // Reúne o caso de uso e os stubs, para o teste contar as consultas feitas aos repositórios.

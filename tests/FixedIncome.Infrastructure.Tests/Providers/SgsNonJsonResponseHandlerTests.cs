@@ -5,6 +5,8 @@ using FixedIncome.Domain.Enums;
 using FixedIncome.Infrastructure.Providers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
+using Polly.Timeout;
 
 namespace FixedIncome.Infrastructure.Tests.Providers;
 
@@ -13,6 +15,9 @@ public class SgsNonJsonResponseHandlerTests
     private const string Html = "<html><body>Bad gateway</body></html>";
     private const string JsonTruncado = """[{"data":"26/10/2026","valor":""";
     private const string Json = """[{"data":"26/10/2026","valor":"0.050788"}]""";
+
+    // Sem a correção, a leitura nunca termina: o teste falha em vez de travar a suíte.
+    private static readonly TimeSpan LimiteDoTeste = TimeSpan.FromSeconds(8);
 
     [Fact]
     public async Task Resposta_com_corpo_html_do_sgs_e_tratada_como_falha_transitoria()
@@ -158,6 +163,91 @@ public class SgsNonJsonResponseHandlerTests
         Assert.True(exception.Message.Length < 300, $"Mensagem com {exception.Message.Length} caracteres.");
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task Corpo_que_nunca_termina_para_quando_o_token_e_cancelado_e_descarta_a_resposta(HttpStatusCode status)
+    {
+        // Arrange
+        var content = new CorpoSemFim();
+        var handler = new SgsNonJsonResponseHandler { InnerHandler = new RespostaFixaHandler(status, content) };
+        // HttpMessageInvoker não lê o corpo por conta própria: só o handler pode parar no token.
+        using var invoker = new HttpMessageInvoker(handler);
+        using var request = new HttpRequestMessage(HttpMethod.Get, SgsIndexRateProvider.BaseAddress);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+
+        // Act
+        var act = () => invoker.SendAsync(request, cts.Token).WaitAsync(LimiteDoTeste);
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(act);
+        Assert.True(content.Descartado);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task Corpo_que_nao_termina_em_todas_as_tentativas_vira_falha_por_tempo(HttpStatusCode status)
+    {
+        // Arrange
+        await using var server = new SlowSgsServerStub(slowResponses: int.MaxValue, status);
+        using var services = CriarServicosComServidor(server, TimeSpan.FromMilliseconds(300));
+        var provider = services.GetRequiredService<IIndexRateProvider>();
+
+        // Act
+        var act = () => provider.FetchAsync(IndexType.Cdi, new DateOnly(2025, 4, 16), new DateOnly(2025, 4, 17))
+            .WaitAsync(LimiteDoTeste);
+
+        // Assert
+        // Sem número exato: com limite curto, numa máquina carregada uma tentativa pode estourar antes
+        // de chegar ao servidor.
+        await Assert.ThrowsAsync<TimeoutRejectedException>(act);
+        Assert.True(server.Requests > 1, $"Tentativas no servidor: {server.Requests}.");
+    }
+
+    [Fact]
+    public async Task Segunda_tentativa_devolve_as_cotacoes_quando_o_corpo_da_primeira_nao_termina()
+    {
+        // Arrange
+        await using var server = new SlowSgsServerStub(slowResponses: 1);
+        // Folga para a tentativa que responde bem não estourar numa máquina carregada.
+        using var services = CriarServicosComServidor(server, TimeSpan.FromSeconds(3));
+        var provider = services.GetRequiredService<IIndexRateProvider>();
+
+        // Act
+        var rates = await provider.FetchAsync(IndexType.Cdi, new DateOnly(2025, 4, 16), new DateOnly(2025, 4, 17))
+            .WaitAsync(LimiteDoTeste);
+
+        // Assert
+        Assert.Equal(
+            new[] { new DateOnly(2025, 4, 16), new DateOnly(2025, 4, 17) },
+            rates.Select(r => r.ReferenceDate).ToArray());
+        Assert.Equal(2, server.Requests);
+        // O limite curto do teste vale por cima do configurado em AddInfrastructure.
+        var options = services.GetRequiredService<IOptionsMonitor<HttpStandardResilienceOptions>>()
+            .Get("IIndexRateProvider-standard");
+        Assert.Equal(TimeSpan.FromSeconds(3), options.AttemptTimeout.Timeout);
+    }
+
+    // Cliente do SGS pelo registro de produção, apontado para o servidor local, com os limites do
+    // handler de resiliência encurtados só aqui.
+    private static ServiceProvider CriarServicosComServidor(SlowSgsServerStub server, TimeSpan limitePorTentativa)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddInfrastructure("Host=sem-banco;Database=teste;Username=teste;Password=teste", server.Url);
+        services.Configure<HttpStandardResilienceOptions>("IIndexRateProvider-standard", options =>
+        {
+            options.AttemptTimeout.Timeout = limitePorTentativa;
+            options.Retry.Delay = TimeSpan.Zero;
+            options.Retry.UseJitter = false;
+        });
+
+        return services.BuildServiceProvider();
+    }
+
     private static HttpClient CriarClienteComHandler(HttpMessageHandler interno)
     {
         var handler = new SgsNonJsonResponseHandler { InnerHandler = interno };
@@ -204,6 +294,35 @@ public class SgsNonJsonResponseHandlerTests
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json")
             });
+        }
+    }
+
+    private sealed class RespostaFixaHandler(HttpStatusCode status, HttpContent content) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(status) { Content = content });
+    }
+
+    private sealed class CorpoSemFim : HttpContent
+    {
+        public bool Descartado { get; private set; }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken) =>
+            Task.Delay(Timeout.Infinite, cancellationToken);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            Descartado = true;
+            base.Dispose(disposing);
         }
     }
 }

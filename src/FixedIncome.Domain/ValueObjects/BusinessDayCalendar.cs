@@ -21,7 +21,9 @@ public sealed class BusinessDayCalendar
 
         if (_holidays.Count == 0)
         {
-            throw new DomainException("O calendário precisa de ao menos um feriado para definir o período coberto.");
+            throw new DomainException(
+                "Não conseguimos concluir agora, porque falta o calendário de feriados. Tente de novo mais tarde.",
+                "O calendário precisa de ao menos um feriado para definir o período coberto.");
         }
 
         CoverageStart = new DateOnly(_holidays.Min().Year, 1, 1);
@@ -86,15 +88,18 @@ public sealed class BusinessDayCalendar
         return days;
     }
 
-    // Valida uma data de entrada contra o período coberto. A mensagem usa a descrição dada
-    // (ex.: "Data de aporte") para o usuário reconhecer o campo que enviou.
-    public void EnsureCovers(DateOnly date, string description = "Data")
+    // Valida a data do depósito contra o período coberto. O campo é o do pedido que a trouxe,
+    // que o calendário não tem como saber.
+    public void EnsureCovers(DateOnly date, string field)
     {
         if (date < CoverageStart || date > CoverageEnd)
         {
             throw new DomainException(
-                $"{description} {date:yyyy-MM-dd} fora do período coberto pelo calendário "
-                + $"({CoverageStart:yyyy-MM-dd} a {CoverageEnd:yyyy-MM-dd}).");
+                $"A data do depósito precisa estar entre {PtBrText.Date(CoverageStart)} e "
+                + $"{PtBrText.Date(CoverageEnd)}.",
+                $"Data de aporte {date:yyyy-MM-dd} fora do período coberto pelo calendário "
+                + $"({CoverageStart:yyyy-MM-dd} a {CoverageEnd:yyyy-MM-dd}).",
+                [field]);
         }
     }
 
@@ -109,9 +114,15 @@ public sealed class BusinessDayCalendar
     {
         if (date < CoverageStart || date > CoverageEnd)
         {
+            // Sem campo: quem chama sabe de que campo do pedido a data veio.
             throw new DomainException(
-                $"Data {informedDate:yyyy-MM-dd} fora do período coberto pelo calendário "
-                + $"({CoverageStart:yyyy-MM-dd} a {CoverageEnd:yyyy-MM-dd}).");
+                $"Só calculamos datas entre {PtBrText.Date(CoverageStart)} e {PtBrText.Date(CoverageEnd)}. "
+                + "Escolha outra data.",
+                OutsideCoverageDetail(informedDate));
         }
     }
+
+    internal string OutsideCoverageDetail(DateOnly date) =>
+        $"Data {date:yyyy-MM-dd} fora do período coberto pelo calendário "
+        + $"({CoverageStart:yyyy-MM-dd} a {CoverageEnd:yyyy-MM-dd}).";
 }

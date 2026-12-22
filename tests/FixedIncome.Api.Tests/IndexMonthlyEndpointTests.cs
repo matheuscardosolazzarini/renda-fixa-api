@@ -154,7 +154,7 @@ public class IndexMonthlyEndpointTests(PostgreSqlFixture postgres) : ApiTestBase
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O campo 'from' é obrigatório.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Informe a data inicial.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public class IndexMonthlyEndpointTests(PostgreSqlFixture postgres) : ApiTestBase
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O campo 'to' é obrigatório.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Informe a data final.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Theory]
@@ -181,7 +181,7 @@ public class IndexMonthlyEndpointTests(PostgreSqlFixture postgres) : ApiTestBase
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O valor do campo 'indexType' é inválido.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Só temos cotações do CDI e da inflação (IPCA).", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public class IndexMonthlyEndpointTests(PostgreSqlFixture postgres) : ApiTestBase
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("Só há cotação para CDI e IPCA.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Só temos cotações do CDI e da inflação (IPCA).", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public class IndexMonthlyEndpointTests(PostgreSqlFixture postgres) : ApiTestBase
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "A data inicial não pode ser posterior à data final.",
+            "A data inicial não pode ser depois da data final.",
             json.RootElement.GetProperty("message").GetString());
     }
 
@@ -222,8 +222,7 @@ public class IndexMonthlyEndpointTests(PostgreSqlFixture postgres) : ApiTestBase
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "O período não pode passar de 120 meses: com início em 2016-12-15, "
-            + "a data final vai até 2026-12-15.",
+            "O período pode ter no máximo 10 anos. Começando em 15/12/2016, a data final vai até 15/12/2026.",
             json.RootElement.GetProperty("message").GetString());
     }
 

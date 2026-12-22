@@ -206,9 +206,13 @@ public class PositionProjectorTests
 
         // Assert
         Assert.Equal(
-            $"Posição {position.Id} (título 'Título Teste'): Cotação de CDI ausente para 2025-04-02. "
-            + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
+            "Não foi possível calcular o investimento \"Título Teste\". "
+            + "Não temos a cotação do CDI de 02/04/2025. Escolha uma data até esse dia.",
             exception.Message);
+        Assert.Equal(
+            $"Depósito {position.Id}: Cotação de CDI ausente para 2025-04-02. "
+            + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
+            exception.Detail);
     }
 
     [Fact]
@@ -224,7 +228,7 @@ public class PositionProjectorTests
             () => projector.ProjectAsync(new[] { position }, Dicionario(asset), new DateOnly(2025, 4, 22)));
 
         // Assert
-        Assert.Equal("O calendário precisa de ao menos um feriado para definir o período coberto.", exception.Message);
+        Assert.Equal("Não conseguimos concluir agora, porque falta o calendário de feriados. Tente de novo mais tarde.", exception.Message);
     }
 
     private static PositionProjector CriarProjector(

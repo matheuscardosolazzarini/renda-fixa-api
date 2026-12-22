@@ -33,7 +33,7 @@ public class WriteRateLimitTests(PostgreSqlFixture postgres) : ApiTestBase(postg
         using var json = await ReadJsonAsync(rejected);
         Assert.Equal(429, json.RootElement.GetProperty("statusCode").GetInt32());
         Assert.False(json.RootElement.GetProperty("success").GetBoolean());
-        Assert.Equal("Limite de 30 escritas por minuto atingido. Tente novamente em instantes.",
+        Assert.Equal("Foram muitas alterações em pouco tempo. Espere um minuto e tente de novo.",
             json.RootElement.GetProperty("message").GetString());
 
         foreach (var response in responses)
@@ -115,7 +115,7 @@ public class ConfiguredWriteRateLimitTests(PostgreSqlFixture postgres) : ApiTest
         Assert.All(responses.Take(5), response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
         Assert.Equal(HttpStatusCode.TooManyRequests, responses[5].StatusCode);
         using var json = await ReadJsonAsync(responses[5]);
-        Assert.Equal("Limite de 5 escritas por minuto atingido. Tente novamente em instantes.",
+        Assert.Equal("Foram muitas alterações em pouco tempo. Espere um minuto e tente de novo.",
             json.RootElement.GetProperty("message").GetString());
     }
 

@@ -50,6 +50,19 @@ Content-Type: application/json
   "applicationDate": "2025-06-01"
 }
 
+### Alterar datas de título com aporte (RN-06, esperado: 400)
+# Com o aporte acima, mudar issueDate ou maturityDate é recusado. fields traz as duas datas.
+PUT {{FixedIncome.Api_HostAddress}}/api/assets/{{createAsset.response.body.$.data.id}}
+Content-Type: application/json
+
+{
+  "name": "EXEMPLO-CDB Banco XYZ Prefixado",
+  "issuer": "Banco XYZ",
+  "rate": 13,
+  "issueDate": "2025-01-01",
+  "maturityDate": "2028-01-01"
+}
+
 ### Listar aportes
 GET {{FixedIncome.Api_HostAddress}}/api/positions
 Accept: application/json
@@ -137,6 +150,21 @@ Content-Type: application/json
   "maturityDate": "2027-06-01"
 }
 
+### Cadastro rejeitado: taxa zero (esperado: 400, com fields ["rate"])
+# A mensagem diz que a taxa precisa ser maior que zero.
+POST {{FixedIncome.Api_HostAddress}}/api/assets
+Content-Type: application/json
+
+{
+  "name": "EXEMPLO-CDB taxa zero",
+  "issuer": "Banco XYZ",
+  "assetType": "Cdb",
+  "indexType": "PreFixed",
+  "rate": 0,
+  "issueDate": "2026-06-01",
+  "maturityDate": "2027-06-01"
+}
+
 ### Registrar aporte no CDB em CDI
 # @name createCdiPosition
 POST {{FixedIncome.Api_HostAddress}}/api/positions
@@ -192,7 +220,8 @@ GET {{FixedIncome.Api_HostAddress}}/api/assets/{{createCdiAsset.response.body.$.
 Accept: application/json
 
 ### Projeção de aporte com data futura (isProjected true, depois da última cotação de CDI)
-# Com a importação parada há mais de um dia útil, ou se o SGS atrasar um dia inteiro a publicação, a resposta é 400 com o aviso da importação.
+# Com a importação parada há mais de um dia útil, ou se o SGS atrasar um dia inteiro a publicação,
+# a resposta é 400, citando o primeiro dia útil sem cotação do CDI (não a data informada).
 GET {{FixedIncome.Api_HostAddress}}/api/positions/{{createCdiPosition.response.body.$.data.id}}/projection?referenceDate=2026-12-31
 Accept: application/json
 

@@ -37,6 +37,8 @@ projetada para uma data, já líquida de imposto de renda.
 - Endurecimento pós-auditoria (F14): teto de taxa por indexador (RN-19), RN-06 garantida sob
   requisições simultâneas, limite de escritas por cliente e ajustes de configuração do repositório
 - Variação mensal dos indexadores para o front (F15): a variação de cada mês de um período (RN-20)
+- Mensagens de erro para a pessoa (F16): texto em português sem termo técnico e os campos do erro
+  separados do texto (RN-21), e endereço do SGS configurável
 
 ### Fora do escopo
 
@@ -61,8 +63,8 @@ resiliência.
 | Campo | Tipo | Regra |
 |---|---|---|
 | Id | Guid | |
-| Name | string | obrigatório, até 120 caracteres |
-| Issuer | string | obrigatório, até 120 caracteres |
+| Name | string | obrigatório, até 120 caracteres, sem os caracteres recusados pela RN-21 |
+| Issuer | string | obrigatório, até 120 caracteres, sem os caracteres recusados pela RN-21 |
 | AssetType | enum | CDB, LCI, LCA, TreasuryBond |
 | IndexType | enum | PreFixed, Cdi, Ipca |
 | Rate | decimal | maior que zero |
@@ -321,6 +323,45 @@ pedaço do período que cai naquele mês, com as mesmas regras de cotação, arr
 - O período pode ter no máximo 120 meses (10 anos), contados pelas datas pedidas, iguais para CDI e
   IPCA: `to` vai até `from` + 120 meses. Acima disso, 400 (decisão de 15/12/2026).
 
+**RN-21 — Mensagens de erro para a pessoa** (v2, F16). A `message` de toda resposta 4xx é um texto que
+quem exibe pode mostrar como está para uma pessoa leiga:
+
+- Em português, sem nome de campo ou de enum em inglês (`Rate`, `MaturityDate`, `indexType`,
+  `PreFixed`), sem GUID e sem chave de configuração (`IndexRatesImport:Enabled`).
+- Datas em `dd/mm/aaaa` e meses por extenso ("junho de 2019"). Números em pt-BR.
+- Com as palavras que o front usa: investimento (título), depósito (aporte), emissão, vencimento,
+  taxa, CDI e inflação (IPCA).
+- Diz o que está errado e, quando houver, o que fazer. Exemplos: "A taxa pode ser no máximo 500% do
+  CDI.", "O vencimento precisa ser depois da emissão.", "Este investimento tem depósitos e não pode
+  ser excluído.", "Só temos a inflação (IPCA) a partir de janeiro de 2020.".
+- Um erro de cotação ou de calendário que vem de outro investimento da carteira cita o nome dele, e
+  não o id do depósito.
+
+O envelope de erro ganha `fields`, a lista dos campos do pedido que causaram o erro, com o nome que
+têm no JSON (`rate`, `issueDate`). É uma lista porque um erro pode valer para mais de um campo: a
+RN-06 aponta `issueDate` e `maturityDate`. Erro sem campo e resposta de sucesso trazem a lista vazia.
+Quem exibe decide onde mostrar o erro por `fields`, nunca pelo texto, que pode mudar.
+
+O detalhe técnico que sai da mensagem (id, chave de configuração, data em ISO) vai para o log. Os
+status não mudam, nem os textos de log e de falha de inicialização, que são para quem opera a API. A
+exceção são os casos que o QA da F16 achou, corrigidos na mesma fase (decisões de 22/12/2026):
+
+- **Campo obrigatório ausente.** No `POST` e no `PUT`, todo campo obrigatório que falta ou vem `null` dá
+  400, "Informe {campo}.", e entra em `fields`. Um corpo `{}` cita todos os campos do pedido. Antes, a
+  emissão ausente era gravada como 01/01/0001.
+- **`AssetType` e `IndexType`.** O corpo aceita um nome válido por vez. Lista ou número dá 400 com o
+  campo. Antes, "Lci,Lca" era gravado como Tesouro.
+- **`Name` e `Issuer`.** Recusam caractere nulo ou de controle, quebra de linha e caractere que muda a
+  direção do texto, com 400 no campo. Texto só com caracteres invisíveis conta como vazio. Emojis
+  compostos são aceitos. Investimentos já gravados continuam legíveis.
+- **Corpo que não chega inteiro ou é grande demais.** Acima do limite, 413; se para de chegar, 408; se é
+  malformado, 400. Antes era 500.
+- **Corpo com bytes que não batem com o charset declarado.** 400. Antes era 500.
+- **`Content-Type` que o framework não consegue ler**, como `application/json; charset=`, com o parâmetro vazio
+  no fim. 415. Antes era 500, ou 400 sem corpo. As formas que já eram aceitas continuam.
+- **Importação presa.** O limite de tempo da consulta ao SGS cobre também a leitura do corpo ("Importação
+  das cotações", em decisões técnicas). Não muda resposta da API.
+
 ## Endpoints
 
 | Método | Rota | Descrição |
@@ -436,6 +477,7 @@ São regras que independem de orquestração e precisam ser testáveis sem infra
 | Mutation testing (v2) | Stryker.NET no Domain, com limite de 80% (`break`), em workflow separado (`mutation.yml`: semanal e sob demanda, fora do CI de cada push) |
 | Navegação do código | graphify, com o grafo local em `graphify-out/`, fora do versionamento |
 | Limite de escritas (v2, F14) | RateLimiter nativo do ASP.NET Core nas rotas de escrita (POST, PUT, PATCH e DELETE; hoje não há rota PATCH), por IP do cliente, com janela fixa de 30 requisições por minuto, configurável em `RateLimiting:WritesPerMinute` (decisão de 08/12/2026: os testes ponta a ponta do front fazem mais escritas que isso; valor inválido impede a API de subir). Acima disso, 429 no envelope de erro da API. Leituras não têm limite. Atrás do ALB, o IP vem do `X-Forwarded-For` pelo middleware de forwarded headers. Paginação das listas fica fora da F14, porque muda o contrato que o front usa (decisão de 07/12/2026) |
+| Endereço do SGS (v2, F16) | Configurável em `Sgs:BaseUrl`, com `https://api.bcb.gov.br/` como padrão (decisão de 21/12/2026). Permite que o ponta a ponta do front use um servidor falso com respostas gravadas, porque a indisponibilidade do Banco Central derruba o CI dele (lacuna L-06 do `renda-fixa-web`). Valor que não seja uma URL absoluta `http` ou `https` impede a API de subir |
 | Projeção futura (v2, F12) | Taxa constante: o último CDI diário publicado e, no IPCA, a média geométrica dos últimos 12 meses (decisão de 26/11/2026). As expectativas do Boletim Focus ficaram de fora por exigirem mais uma fonte externa |
 
 Padrões mantidos do projeto: controller herda `ControllerBase` e retorna
@@ -445,11 +487,16 @@ repositórios assíncronos retornando `Task<IEnumerable<T>>`. O `GET /health` é
 do envelope: responde o texto puro `Healthy`, porque é um check de liveness, não um recurso de
 negócio.
 
-**Importação das cotações** (v2). Duas regras da importação. A busca incremental do CDI parte do
+**Importação das cotações** (v2). Três regras da importação. A busca incremental do CDI parte do
 próximo dia útil após a última cotação gravada, e não do dia seguinte: cotação em dia não útil é
 descartada e não avança a última data, então partir de "última + 1" pediria a mesma data a cada
 execução. A resposta do SGS só é aceita se for JSON bem formado por inteiro; HTML ou JSON cortado
-é falha transitória e entra no retry, em vez de falhar sem nova tentativa.
+é falha transitória e entra no retry, em vez de falhar sem nova tentativa. O limite de tempo de cada
+tentativa cobre a resposta inteira, do cabeçalho ao fim do corpo (F16): se o corpo não termina, é falha
+transitória, vai para o log depois das tentativas, e o ciclo seguinte roda sem reiniciar a API. O limite é de
+30 s por tentativa e 120 s no total (decisão de 22/12/2026), porque a importação roda em segundo plano e uma
+falha só tenta de novo 6 horas depois. Desligar a API no meio da importação cancela a consulta: não é registrado
+como falha, e cada série só é gravada inteira.
 
 Comentários em português, identificadores em inglês.
 
@@ -520,6 +567,12 @@ AWS ficou como pendência da F11 (decisão de 07/12/2026). Depende da F13.
 front precisam: a variação de cada mês de um período (RN-20), num endpoint novo, só aditivo. Resolve
 a lacuna L-05 do `renda-fixa-web`, que obrigaria o front a compor as taxas diárias do CDI ou a fazer
 uma chamada ao acumulado por mês (decisão de 15/12/2026). Depende da F14.
+
+**F16 — Mensagens de erro para a pessoa.** As mensagens de 4xx deixam de mostrar nome de campo em
+inglês, id, chave de configuração e data em ISO, e o envelope de erro diz os campos em `fields`
+(RN-21). Resolve a lacuna L-07 do `renda-fixa-web`, que mostra essas mensagens como a API manda. Na
+mesma fase, o endereço do SGS passa a vir da configuração, para a L-06 do front (decisão de
+21/12/2026). Depende da F15.
 
 Passos e critérios de cada fase da v2 estão em `docs/ROADMAP.md`. O detalhamento de execução
 fica em `docs/SPEC-Fx-EXECUCAO.md`, escrito no começo de cada fase.

@@ -14,7 +14,8 @@ namespace FixedIncome.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services, string connectionString, Uri? sgsBaseAddress = null)
     {
         services.AddDbContext<FixedIncomeDbContext>(options => options.UseNpgsql(connectionString));
 
@@ -24,11 +25,19 @@ public static class DependencyInjection
         services.AddScoped<IIndexRateRepository, IndexRateRepository>();
 
         var sgsClient = services.AddHttpClient<IIndexRateProvider, SgsIndexRateProvider>(client =>
-            client.BaseAddress = SgsIndexRateProvider.BaseAddress);
+            client.BaseAddress = sgsBaseAddress ?? SgsIndexRateProvider.BaseAddress);
 
         // A ordem importa: o primeiro handler registrado é o mais externo. A checagem do corpo vem
         // depois da resiliência para o retry enxergar a falha que ela levanta.
-        sgsClient.AddStandardResilienceHandler();
+        // Os limites cobrem também o corpo, a importação roda em segundo plano e uma falha só tenta de
+        // novo 6 horas depois: por isso são maiores que os padrão. O circuit breaker exige uma janela de
+        // pelo menos o dobro do limite por tentativa.
+        sgsClient.AddStandardResilienceHandler(options =>
+        {
+            options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(30);
+            options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(120);
+            options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
+        });
         sgsClient.AddHttpMessageHandler(() => new SgsNonJsonResponseHandler());
 
         return services;

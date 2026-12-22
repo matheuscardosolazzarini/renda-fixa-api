@@ -23,16 +23,16 @@ public class CreateAssetUseCase : ICreateAssetUseCase
 
     public async Task<ApiResponse<AssetResponse>> ExecuteAsync(CreateAssetRequest request)
     {
-        if (!Enum.TryParse<AssetType>(request.AssetType, ignoreCase: true, out var assetType)
-            || !Enum.IsDefined(assetType))
+        if (!EnumName.TryParse<AssetType>(request.AssetType, out var assetType))
         {
-            return ApiResponse<AssetResponse>.BadRequest($"AssetType inválido: {request.AssetType}.");
+            return ApiResponse<AssetResponse>.BadRequest(
+                "Escolha o tipo do investimento: CDB, LCI, LCA ou Tesouro.", fields: ["assetType"]);
         }
 
-        if (!Enum.TryParse<IndexType>(request.IndexType, ignoreCase: true, out var indexType)
-            || !Enum.IsDefined(indexType))
+        if (!EnumName.TryParse<IndexType>(request.IndexType, out var indexType))
         {
-            return ApiResponse<AssetResponse>.BadRequest($"IndexType inválido: {request.IndexType}.");
+            return ApiResponse<AssetResponse>.BadRequest(
+                "Escolha como o investimento rende: CDI, inflação (IPCA) ou taxa fixa.", fields: ["indexType"]);
         }
 
         try
@@ -42,9 +42,9 @@ public class CreateAssetUseCase : ICreateAssetUseCase
                 request.Issuer,
                 assetType,
                 indexType,
-                request.Rate,
-                request.IssueDate,
-                request.MaturityDate);
+                request.Rate!.Value,
+                request.IssueDate!.Value,
+                request.MaturityDate!.Value);
 
             await _repository.AddAsync(asset);
 
@@ -52,7 +52,7 @@ public class CreateAssetUseCase : ICreateAssetUseCase
         }
         catch (DomainException ex)
         {
-            return ApiResponse<AssetResponse>.BadRequest(ex.Message);
+            return ApiResponse<AssetResponse>.BadRequest(ex);
         }
     }
 }

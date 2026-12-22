@@ -350,7 +350,7 @@ Riscos da triagem do `docs/QA-F12.md`, todos de severidade baixa e nenhum bloque
 - [ ] **Datas em formatos ambíguos aceitas (risco 1).** `01/09/2026` é lido como `MM/dd` (9 de janeiro), e `2026-9-1`, `2026/09/01` e data com hora também são aceitos em `from`, `to` e `referenceDate`. A correção recusa formatos fora de `yyyy-MM-dd` e muda o contrato também das rotas antigas, por isso fica fora da F12. QA: A01, A12.
 - [ ] **Parâmetro repetido sem aviso (risco 2).** Com o mesmo parâmetro de query repetido, a API usa o primeiro valor e ignora os demais sem avisar. QA: A01, A12.
 - [ ] **`indexType` com espaços aceito (risco 3).** `%20Cdi%20` é aceito nas duas rotas, a de cotações e a do acumulado. QA: A02.
-- [ ] **Mensagens de IPCA sem identificar posição ou título (risco 8).** No resumo e na projeção por título, as mensagens de IPCA não dizem a qual posição ou título se referem, ao contrário das de CDI (a spec só manda identificar no CDI). QA: B07a, B08.
+- [x] **Mensagens de IPCA sem identificar posição ou título (risco 8).** Resolvida na F16: toda falha no resumo e na projeção por título cita o nome do investimento. No resumo e na projeção por título, as mensagens de IPCA não dizem a qual posição ou título se referem, ao contrário das de CDI (a spec só manda identificar no CDI). QA: B07a, B08.
 - [ ] **Acumulado de CDI com lacuna sem o aviso da importação (risco 9).** A lacuna antes da última cotação responde 400 de cotação ausente, sem o aviso da importação que a projeção traz. QA: B03.
 - [ ] **Mensagens diferentes para a mesma lacuna de IPCA (risco 10).** A mesma lacuna gera a mensagem da janela de 12 meses para um aporte e a de cotação ausente para outro; as duas citam o mês. QA: B07c.
 - [ ] **Projeções longas lentas (risco 11).** Com centenas de aportes e data distante, a resposta passa de 1 s: o resumo de 262 posições em 2050-12-30 levou de 2,7 a 3,0 s; com a data padrão, fica abaixo de 0,15 s. QA: B10.
@@ -520,7 +520,86 @@ por desenho.
 - [ ] **Vindas da `main`.** O pool do Npgsql esgota as 100 conexões do PostgreSQL com 100 ou mais
   leituras simultâneas (B02). O IPCA dá 400 de calendário com `holiday` vazia (B09b). `to` em
   30/12/2050 ou 31/12/2050 dá 400 por causa do corte da RN-13 (B09c). A mensagem de lacuna antes de
-  2020 não diz que a série começa em 01/2020 (A09).
+  2020, que não dizia quando a série começa (A09), foi resolvida na F16.
+
+## F16 — Mensagens de erro para a pessoa
+
+Decisão de 21/12/2026: o front mostra as mensagens de 400 como a API manda, e elas têm nome de campo
+em inglês ("Rate deve ser maior que zero."), id de posição, chave de configuração e data em ISO
+("Cotação de IPCA ausente para 2019-06."). É a lacuna L-07 do `renda-fixa-web`. A F16 reescreve as
+mensagens e separa o campo do texto. Entra junto o endereço do SGS configurável, para a L-06: em
+21/12/2026 a importação do Banco Central não terminou a tempo e derrubou o CI do PR #7 do front.
+
+**Cuidado com o front.** Hoje ele descobre o campo do erro pelo começo da mensagem ("Rate ",
+"InvestedAmount ", "Não é possível alterar IssueDate"), em `investment-field-errors.ts` e
+`deposit-field-errors.ts`. Com as mensagens novas, até o front passar a ler `fields`, o erro deixa de
+aparecer junto do campo. O CI do front não quebra, porque usa a imagem da API por SHA fixo. A
+rodada do front vem logo depois do merge da F16, no fluxo dele.
+
+### Antes de começar
+
+- [x] RN-21, a decisão do endereço do SGS e a F16 registradas em `ESPECIFICACAO.md`
+- [x] `/executar-fase` aceita a F16
+
+### Fora de escopo
+
+- Mudança de status HTTP, de regra de negócio ou de validação: só mudam o texto e o campo novo. A
+  exceção são os bugs do QA corrigidos na fase (decisões de 22/12/2026).
+- Mudanças no `renda-fixa-web`, inclusive o servidor falso do SGS.
+- Valor máximo do depósito por causa da precisão do JSON (QA-W4-05 do front): é regra nova.
+
+### Passos
+
+1. Inventário das mensagens de 4xx (domínio, casos de uso, controllers, model binding, middleware,
+   rate limiter e status sem corpo), com o texto atual, o novo e os campos de cada uma. Entra na spec
+   e é aprovado pelo Matheus antes do código.
+2. `fields` no envelope, do domínio até a resposta.
+3. Mensagens novas, com o detalhe técnico no log.
+4. Teste que impede a volta das mensagens antigas.
+5. `Sgs:BaseUrl`.
+6. Swagger, teste do `swagger.json`, `FixedIncome.Api.http` e README.
+
+### Critérios de conclusão
+
+- [x] Toda mensagem do inventário tem um teste com o texto exato e os `fields` da RN-21
+- [x] Um teste automático falha se uma mensagem de 4xx tiver identificador em inglês, GUID, chave de
+  configuração ou data em ISO, e foi visto falhando com uma mensagem antiga
+- [x] A RN-06 devolve `fields` com `issueDate` e `maturityDate`; erro sem campo e sucesso devolvem a
+  lista vazia
+- [x] Um período antes de 2020 diz a partir de quando há cotação, em CDI e IPCA
+- [x] O detalhe técnico que saiu da mensagem aparece no log
+- [x] Os status são os mesmos de antes em todos os casos do inventário, com a exceção dos bugs do
+  QA corrigidos na fase (decisões de 22/12/2026; seção "Correções do QA" da spec)
+- [x] Os bugs do QA corrigidos na fase têm teste que foi visto falhando antes da correção
+- [x] Sem `Sgs:BaseUrl` a API usa o Banco Central; com ela, a importação lê do endereço configurado;
+  valor inválido impede a API de subir com mensagem clara
+- [x] Só aditivo no contrato: o teste do `swagger.json` mostra `fields` e nenhum campo existente
+  alterado
+- [x] `dotnet build` sem warning e `dotnet test` verde, com 1135 testes ou mais (1677)
+- [x] Mutation score do Domain continua em 80% ou mais (96,22%)
+
+Status: **concluída** em 22/12/2026, aguardando o merge na `main` (1677 testes, antes 1135;
+`docs/SPEC-F16-EXECUCAO.md`, `docs/VALIDACAO-F16.md`, `docs/QA-F16.md`, `docs/QA-F16-correcoes.md`). A revisão achou que uma
+credencial em `Sgs:BaseUrl` ia para o log, corrigido antes do QA. O QA não achou bug causado pela fase; os
+seis que achou já existiam na `main`, e o Matheus decidiu corrigi-los na própria fase, junto com o 500 do
+`Content-Type` malformado e o cancelamento da importação no desligamento.
+
+### Pendências herdadas da F16
+
+Da triagem do `docs/QA-F16.md`. Os seis bugs dele, os riscos RA2, RA4, RA8 e RB2, o 500 do
+`Content-Type` malformado (NOVO-2) e o desligamento durante a importação foram resolvidos na própria F16
+(decisões de 22/12/2026).
+
+- [ ] **Front: ler `fields`.** Rodada do `renda-fixa-web` logo depois do merge. Até lá o erro aparece no
+  aviso da página, e não junto do campo. Na mesma rodada: o cartão "No vencimento" mostra "Escolha uma data"
+  onde não há campo de data (RA3), e o ponta a ponta pode usar `Sgs:BaseUrl` com um servidor falso (L-06).
+- [ ] **Tipo errado esconde campo ausente (baixa).** Com um valor de tipo errado no corpo, os campos que faltam
+  só são citados no pedido seguinte (RC-1).
+- [ ] **Datas sugeridas que não bastam (baixa).** Com a importação parada e vários depósitos sem cotação, a
+  mensagem sugere uma data por vez (RA1). O limite de 10 anos pode sugerir data antes de 2020 (RA6), e um
+  investimento inteiro antes de 2020 não aceita nenhuma data de depósito (RA5).
+- [ ] **Emoji conta como dois caracteres (baixa).** Um nome com 61 emojis é recusado com "até 120
+  caracteres" (RB3).
 
 ## Definição de pronto (vale para toda tarefa)
 
@@ -544,4 +623,5 @@ O núcleo da v2 está entregue: F7, F8 e F9 concluídas, com as pendências herd
 - **F12 — Contrato v2 para o front.** Concluída e mergeada em 27/11/2026 (PR #20). Pendências de severidade baixa em "Pendências herdadas da F12".
 - **F13 — Contrato v3 para o front.** Concluída e mergeada em 27/11/2026 (PR #21). Pendências de severidade baixa em "Pendências herdadas da F13".
 - **F14 — Endurecimento pós-auditoria.** Concluída e mergeada (PR #23). Pendências em "Pendências herdadas da F14".
-- **F15 — Variação mensal dos indexadores.** Concluída em 15/12/2026, aguardando commit, para a W5 do front. Pendências em "Pendências herdadas da F15".
+- **F15 — Variação mensal dos indexadores.** Concluída e mergeada em 15/12/2026 (PR #24), usada na W5 do front. Pendências em "Pendências herdadas da F15".
+- **F16 — Mensagens de erro para a pessoa.** Concluída em 22/12/2026, aguardando o merge na `main`. Pendências em "Pendências herdadas da F16", a começar pela rodada do front para ler `fields`.

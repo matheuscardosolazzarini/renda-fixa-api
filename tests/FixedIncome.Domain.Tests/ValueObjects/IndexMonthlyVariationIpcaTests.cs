@@ -154,7 +154,7 @@ public class IndexMonthlyVariationIpcaTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("A data inicial não pode ser posterior à data final.", exception.Message);
+        Assert.Equal("A data inicial não pode ser depois da data final.", exception.Message);
     }
 
     [Fact]
@@ -211,7 +211,7 @@ public class IndexMonthlyVariationIpcaTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de IPCA ausente para 2026-08.", exception.Message);
+        Assert.Equal("Não temos a inflação (IPCA) de agosto de 2026. Escolha outro período.", exception.Message);
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public class IndexMonthlyVariationIpcaTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de IPCA ausente para 2026-07.", exception.Message);
+        Assert.Equal("Não temos a inflação (IPCA) de julho de 2026. Escolha outro período.", exception.Message);
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public class IndexMonthlyVariationIpcaTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("120 meses", exception.Message);
+        Assert.Contains("10 anos", exception.Message);
     }
 
     [Fact]
@@ -254,6 +254,6 @@ public class IndexMonthlyVariationIpcaTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 }

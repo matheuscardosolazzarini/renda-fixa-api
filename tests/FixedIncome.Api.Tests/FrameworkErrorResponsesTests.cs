@@ -110,6 +110,6 @@ public class FrameworkErrorResponsesTests(PostgreSqlFixture postgres) : ApiTestB
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal($"Título com id {id} não encontrado.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Não encontramos este investimento.", json.RootElement.GetProperty("message").GetString());
     }
 }

@@ -96,7 +96,7 @@ public class IndexesControllerTests(PostgreSqlFixture postgres) : ApiTestBase(po
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "A data inicial não pode ser posterior à data final.",
+            "A data inicial não pode ser depois da data final.",
             json.RootElement.GetProperty("message").GetString());
     }
 
@@ -109,7 +109,7 @@ public class IndexesControllerTests(PostgreSqlFixture postgres) : ApiTestBase(po
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("Só há cotação para CDI e IPCA.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Só temos cotações do CDI e da inflação (IPCA).", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public class IndexesControllerTests(PostgreSqlFixture postgres) : ApiTestBase(po
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O valor do campo 'indexType' é inválido.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Só temos cotações do CDI e da inflação (IPCA).", json.RootElement.GetProperty("message").GetString());
     }
 
     [Theory]
@@ -141,7 +141,7 @@ public class IndexesControllerTests(PostgreSqlFixture postgres) : ApiTestBase(po
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O valor do campo 'indexType' é inválido.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Só temos cotações do CDI e da inflação (IPCA).", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public class IndexesControllerTests(PostgreSqlFixture postgres) : ApiTestBase(po
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O campo 'from' é obrigatório.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Informe a data inicial.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public class IndexesControllerTests(PostgreSqlFixture postgres) : ApiTestBase(po
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O campo 'to' é obrigatório.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Informe a data final.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class IndexesControllerTests(PostgreSqlFixture postgres) : ApiTestBase(po
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
-        Assert.Equal("O valor do campo 'from' é inválido.", json.RootElement.GetProperty("message").GetString());
+        Assert.Equal("Confira a data inicial: o valor enviado não é válido.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]

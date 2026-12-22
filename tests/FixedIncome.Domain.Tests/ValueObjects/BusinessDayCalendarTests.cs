@@ -7,6 +7,8 @@ namespace FixedIncome.Domain.Tests.ValueObjects;
 
 public class BusinessDayCalendarTests
 {
+    private const string OutsideCoverage = "Só calculamos datas entre 01/01/2020 e 31/12/2030. Escolha outra data.";
+
     private static BusinessDayCalendar BuildCalendar() => new(AnbimaHolidays.All());
 
     // Casos 2.1 a 2.12 de docs/SPEC-F7-EXECUCAO.md (RN-08: inclui o início, exclui o fim).
@@ -46,7 +48,7 @@ public class BusinessDayCalendarTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("2020-01-01", exception.Message);
+        Assert.Contains("01/01/2020", exception.Message);
     }
 
     [Fact]
@@ -100,7 +102,7 @@ public class BusinessDayCalendarTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("2030-12-31", exception.Message);
+        Assert.Contains("31/12/2030", exception.Message);
     }
 
     // B-05: a mensagem cita a data que o usuário enviou (para o fim exclusivo, o próprio fim)
@@ -118,7 +120,8 @@ public class BusinessDayCalendarTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal(expected, exception.Message);
+        Assert.Equal(OutsideCoverage, exception.Message);
+        Assert.Equal(expected, exception.Detail);
     }
 
     [Fact]
@@ -132,9 +135,10 @@ public class BusinessDayCalendarTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal(OutsideCoverage, exception.Message);
         Assert.Equal(
             "Data 2019-06-03 fora do período coberto pelo calendário (2020-01-01 a 2030-12-31).",
-            exception.Message);
+            exception.Detail);
     }
 
     [Theory]
@@ -150,9 +154,10 @@ public class BusinessDayCalendarTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal(OutsideCoverage, exception.Message);
         Assert.Equal(
             $"Data {date} fora do período coberto pelo calendário (2020-01-01 a 2030-12-31).",
-            exception.Message);
+            exception.Detail);
     }
 
     // B-02: o domínio decide o que o calendário cobre; o caso de uso só chama.
@@ -166,7 +171,7 @@ public class BusinessDayCalendarTests
         var calendar = BuildCalendar();
 
         // Act
-        var exception = Record.Exception(() => calendar.EnsureCovers(DateOnly.Parse(date), "Data de aporte"));
+        var exception = Record.Exception(() => calendar.EnsureCovers(DateOnly.Parse(date), "applicationDate"));
 
         // Assert
         Assert.Null(exception);
@@ -177,19 +182,23 @@ public class BusinessDayCalendarTests
     [InlineData("2019-06-03")]
     [InlineData("2031-01-01")]
     [InlineData("2031-06-01")]
-    public void EnsureCovers_fora_do_periodo_coberto_cita_a_descricao_a_data_e_o_periodo(string date)
+    public void EnsureCovers_fora_do_periodo_coberto_cita_o_periodo_aponta_o_campo_e_leva_a_data_ao_detalhe(string date)
     {
         // Arrange
         var calendar = BuildCalendar();
 
         // Act
-        Action act = () => calendar.EnsureCovers(DateOnly.Parse(date), "Data de aporte");
+        Action act = () => calendar.EnsureCovers(DateOnly.Parse(date), "applicationDate");
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            $"Data de aporte {date} fora do período coberto pelo calendário (2020-01-01 a 2030-12-31).",
+            "A data do depósito precisa estar entre 01/01/2020 e 31/12/2030.",
             exception.Message);
+        Assert.Equal(
+            $"Data de aporte {date} fora do período coberto pelo calendário (2020-01-01 a 2030-12-31).",
+            exception.Detail);
+        Assert.Equal(["applicationDate"], exception.Fields);
     }
 
     [Fact]
@@ -469,7 +478,7 @@ public class BusinessDayCalendarTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("ao menos um feriado", exception.Message);
+        Assert.Contains("falta o calendário de feriados", exception.Message);
     }
 
     [Fact]

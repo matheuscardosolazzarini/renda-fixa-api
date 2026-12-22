@@ -105,7 +105,7 @@ public class CreatePositionUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            $"Data de aporte {date} fora do período coberto pelo calendário (2020-01-01 a 2030-12-31).",
+            "A data do depósito precisa estar entre 01/01/2020 e 31/12/2030.",
             response.Message);
         Assert.Null(positionRepository.PositionAdicionada);
     }
@@ -182,7 +182,7 @@ public class CreatePositionUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Contains("10000000000000000", response.Message);
+        Assert.Contains("O valor do depósito precisa ser menor que R$ 10.000.000.000.000.000.", response.Message);
         Assert.Null(positionRepository.PositionAdicionada);
     }
 
@@ -190,7 +190,7 @@ public class CreatePositionUseCaseTests
     public async Task Disputa_de_concorrencia_retorna_409_com_mensagem_e_nao_altera_a_operacao()
     {
         // Arrange
-        const string message = "O título foi alterado por outra requisição. Consulte-o de novo e repita a operação.";
+        const string message = "Este investimento mudou enquanto você fazia a alteração. Abra-o de novo e repita.";
         var asset = CriarTitulo();
         var positionRepository = new PositionRepositoryStub { ConcurrencyConflict = true };
         var useCase = new CreatePositionUseCase(positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()));

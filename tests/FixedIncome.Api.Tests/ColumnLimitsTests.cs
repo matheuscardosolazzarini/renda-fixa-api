@@ -43,7 +43,7 @@ public class ColumnLimitsTests(PostgreSqlFixture postgres) : ApiTestBase(postgre
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "Rate deve ser no máximo 100 para títulos indexados a PreFixed.",
+            "A taxa pode ser no máximo 100% ao ano.",
             json.RootElement.GetProperty("message").GetString());
     }
 
@@ -63,7 +63,7 @@ public class ColumnLimitsTests(PostgreSqlFixture postgres) : ApiTestBase(postgre
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "Rate deve ser no máximo 100 para títulos indexados a PreFixed.",
+            "A taxa pode ser no máximo 100% ao ano.",
             json.RootElement.GetProperty("message").GetString());
     }
 
@@ -81,7 +81,7 @@ public class ColumnLimitsTests(PostgreSqlFixture postgres) : ApiTestBase(postgre
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Contains(
-            "InvestedAmount deve ser menor que 10000000000000000", json.RootElement.GetProperty("message").GetString());
+            "O valor do depósito precisa ser menor que R$ 10.000.000.000.000.000.", json.RootElement.GetProperty("message").GetString());
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class ColumnLimitsTests(PostgreSqlFixture postgres) : ApiTestBase(postgre
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "Data de aporte 2019-06-03 fora do período coberto pelo calendário (2020-01-01 a 2050-12-31).",
+            "A data do depósito precisa estar entre 01/01/2020 e 31/12/2050.",
             json.RootElement.GetProperty("message").GetString());
     }
 }

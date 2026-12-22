@@ -209,7 +209,8 @@ public class MarketDataTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("Cotação duplicada de Cdi para 2026-09-14", exception.Message);
+        Assert.Equal("Há uma cotação repetida.", exception.Message);
+        Assert.Equal("Cotação duplicada de Cdi para 2026-09-14.", exception.Detail);
     }
 
     [Fact]
@@ -314,8 +315,12 @@ public class MarketDataTests
         // Assert
         Assert.False(found);
         Assert.Equal(
+            "Para estimar a inflação (IPCA) que ainda não saiu, precisamos dos últimos 12 meses, e falta a de "
+            + "outubro de 2025.",
+            failure?.Message);
+        Assert.Equal(
             "A projeção futura do IPCA exige os 12 meses de 2025-10 a 2026-09; há 11, falta 2025-10.",
-            failure);
+            failure?.Detail);
     }
 
     [Fact]
@@ -334,8 +339,12 @@ public class MarketDataTests
         // Assert
         Assert.False(found);
         Assert.Equal(
+            "Para estimar a inflação (IPCA) que ainda não saiu, precisamos dos últimos 12 meses, e falta a de "
+            + "janeiro de 2026.",
+            failure?.Message);
+        Assert.Equal(
             "A projeção futura do IPCA exige os 12 meses de 2025-10 a 2026-09; há 11, falta 2026-01.",
-            failure);
+            failure?.Detail);
     }
 
     [Fact]
@@ -350,7 +359,8 @@ public class MarketDataTests
         // Assert
         Assert.False(found);
         Assert.Equal(0m, variation);
-        Assert.Equal("Não há cotação de IPCA publicada para estimar a projeção.", failure);
+        Assert.Equal("Ainda não temos a inflação (IPCA). Tente de novo mais tarde.", failure?.Message);
+        Assert.Equal("Não há cotação de IPCA publicada para estimar a projeção.", failure?.Detail);
     }
 
     private static List<IndexRate> IpcaSeries(string firstMonth, string values)

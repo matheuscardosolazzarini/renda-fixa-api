@@ -297,8 +297,13 @@ public class FixedIncomeAssetTests
         var exception = Assert.Throws<DomainException>(act);
 
         // Assert
-        var teto = indexType == IndexType.Cdi ? "500" : "100";
-        Assert.Equal($"Rate deve ser no máximo {teto} para títulos indexados a {indexType}.", exception.Message);
+        var message = indexType switch
+        {
+            IndexType.Cdi => "A taxa pode ser no máximo 500% do CDI.",
+            IndexType.PreFixed => "A taxa pode ser no máximo 100% ao ano.",
+            _ => "A taxa pode ser no máximo 100% ao ano acima da inflação (IPCA)."
+        };
+        Assert.Equal(message, exception.Message);
     }
 
     [Theory]
@@ -331,8 +336,13 @@ public class FixedIncomeAssetTests
         var exception = Assert.Throws<DomainException>(act);
 
         // Assert
-        var teto = indexType == IndexType.Cdi ? "500" : "100";
-        Assert.Equal($"Rate deve ser no máximo {teto} para títulos indexados a {indexType}.", exception.Message);
+        var message = indexType switch
+        {
+            IndexType.Cdi => "A taxa pode ser no máximo 500% do CDI.",
+            IndexType.PreFixed => "A taxa pode ser no máximo 100% ao ano.",
+            _ => "A taxa pode ser no máximo 100% ao ano acima da inflação (IPCA)."
+        };
+        Assert.Equal(message, exception.Message);
         Assert.Equal(12m, asset.Rate);
     }
 
@@ -347,7 +357,7 @@ public class FixedIncomeAssetTests
         var exception = Assert.Throws<DomainException>(act);
 
         // Assert
-        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", exception.Message);
+        Assert.Equal("A taxa pode ser no máximo 100% ao ano.", exception.Message);
     }
 
     [Fact]
@@ -379,7 +389,7 @@ public class FixedIncomeAssetTests
         var exception = Assert.Throws<DomainException>(act);
 
         // Assert
-        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", exception.Message);
+        Assert.Equal("A taxa pode ser no máximo 100% ao ano.", exception.Message);
     }
 
     private static FixedIncomeAsset CriarAssetMaterializado(IndexType indexType, decimal rate, DateOnly issueDate, DateOnly maturityDate)
@@ -409,7 +419,7 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", exception.Message);
+        Assert.Equal("A taxa pode ser no máximo 100% ao ano.", exception.Message);
     }
 
     [Theory]
@@ -427,7 +437,7 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", exception.Message);
+        Assert.Equal("A taxa pode ser no máximo 100% ao ano.", exception.Message);
         Assert.Equal(12m, asset.Rate);
     }
 
@@ -477,7 +487,7 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Rate deve ter no máximo 6 casas decimais.", exception.Message);
+        Assert.Equal("A taxa pode ter no máximo 6 casas decimais.", exception.Message);
     }
 
     [Fact]
@@ -492,7 +502,7 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Rate deve ter no máximo 6 casas decimais.", exception.Message);
+        Assert.Equal("A taxa pode ter no máximo 6 casas decimais.", exception.Message);
         Assert.Equal(12m, asset.Rate);
     }
 
@@ -551,7 +561,7 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("Name deve ser não vazio", exception.Message);
+        Assert.Contains("Informe um nome com até 120 caracteres.", exception.Message);
     }
 
     [Fact]
@@ -565,7 +575,7 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("Issuer deve ser não vazio", exception.Message);
+        Assert.Contains("Informe um banco ou emissor com até 120 caracteres.", exception.Message);
     }
 
     [Fact]
@@ -579,7 +589,7 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("Rate deve ser maior que zero", exception.Message);
+        Assert.Contains("A taxa precisa ser maior que zero.", exception.Message);
     }
 
     [Fact]
@@ -594,7 +604,7 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("MaturityDate deve ser posterior a IssueDate", exception.Message);
+        Assert.Contains("O vencimento precisa ser depois da emissão.", exception.Message);
     }
 
     [Fact]
@@ -609,7 +619,7 @@ public class FixedIncomeAssetTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("Não é possível alterar IssueDate ou MaturityDate", exception.Message);
+        Assert.Contains("Este investimento tem depósitos, então a emissão e o vencimento não podem mudar.", exception.Message);
     }
 
     private static FixedIncomeAsset CriarAsset(

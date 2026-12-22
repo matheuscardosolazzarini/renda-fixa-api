@@ -134,6 +134,27 @@ public class GetPositionProjectionUseCaseTests
         Assert.Equal(404, response.StatusCode);
     }
 
+    // F16, tabela B11: o id do depósito vai só para o log.
+    [Fact]
+    public async Task Deposito_sem_o_investimento_vinculado_diz_isso_sem_campo_e_leva_o_id_ao_detalhe()
+    {
+        // Arrange
+        var asset = new FixedIncomeAsset(
+            "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
+            new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
+        var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
+        var useCase = CriarCaso(position, asset: null);
+
+        // Act
+        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 1, 1));
+
+        // Assert
+        Assert.Equal(404, response.StatusCode);
+        Assert.Equal("Não encontramos o investimento deste depósito.", response.Message);
+        Assert.Empty(response.Fields);
+        Assert.Equal($"Título vinculado à posição {position.Id} não encontrado.", response.LogDetail);
+    }
+
     [Fact]
     public async Task Data_de_referencia_anterior_ao_aporte_retorna_400()
     {
@@ -167,9 +188,7 @@ public class GetPositionProjectionUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         // B-05: cita a data enviada (e não a véspera) e o período coberto inteiro.
-        Assert.Equal(
-            "Data 2031-06-01 fora do período coberto pelo calendário (2025-01-01 a 2030-12-31).",
-            response.Message);
+        Assert.Equal("Só calculamos datas entre 01/01/2025 e 31/12/2030. Escolha outra data.", response.Message);
     }
 
     [Fact]
@@ -187,7 +206,7 @@ public class GetPositionProjectionUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Contains("2025-04-02", response.Message);
+        Assert.Contains("02/04/2025", response.Message);
     }
 
     [Fact]
@@ -205,10 +224,11 @@ public class GetPositionProjectionUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
+        Assert.Equal("Não temos a cotação do CDI de 02/04/2025. Escolha uma data até esse dia.", response.Message);
         Assert.Equal(
             "Cotação de CDI ausente para 2025-04-02. "
             + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
-            response.Message);
+            response.LogDetail);
     }
 
     [Fact]
@@ -344,10 +364,11 @@ public class GetPositionProjectionUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
+        Assert.Equal("Este depósito começa em 31/10/2026. Escolha uma data a partir desse dia.", response.Message);
         Assert.Equal(
             "A data de referência padrão (2026-10-30, o dia útil seguinte à última cotação de CDI) "
             + "é anterior à data de aporte (2026-10-31). Informe referenceDate.",
-            response.Message);
+            response.LogDetail);
     }
 
     [Fact]
@@ -366,10 +387,11 @@ public class GetPositionProjectionUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
+        Assert.Equal("Este depósito começa em 31/10/2026. Escolha uma data a partir desse dia.", response.Message);
         Assert.Equal(
             "A data de referência padrão (2026-10-30, a data de hoje em Brasília, pois não há cotação de CDI "
             + "importada) é anterior à data de aporte (2026-10-31). Informe referenceDate.",
-            response.Message);
+            response.LogDetail);
     }
 
     [Fact]
@@ -387,7 +409,9 @@ public class GetPositionProjectionUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("A data de referência não pode ser anterior à data de aporte.", response.Message);
+        Assert.Equal(
+            "A data escolhida é anterior ao depósito, feito em 31/10/2026. "
+            + "Escolha uma data a partir desse dia.", response.Message);
     }
 
     [Fact]
@@ -652,7 +676,7 @@ public class GetPositionProjectionUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            "A projeção futura do IPCA exige os 12 meses de 2025-10 a 2026-09; há 11, falta 2025-10.",
+            "Para estimar a inflação (IPCA) que ainda não saiu, precisamos dos últimos 12 meses, e falta a de outubro de 2025.",
             response.Message);
     }
 
@@ -672,7 +696,7 @@ public class GetPositionProjectionUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            "A projeção futura do IPCA exige os 12 meses de 2025-10 a 2026-09; há 11, falta 2026-02.",
+            "Para estimar a inflação (IPCA) que ainda não saiu, precisamos dos últimos 12 meses, e falta a de fevereiro de 2026.",
             response.Message);
     }
 
@@ -712,10 +736,11 @@ public class GetPositionProjectionUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
+        Assert.Equal("Não temos a cotação do CDI de 23/11/2026. Escolha uma data até esse dia.", response.Message);
         Assert.Equal(
             "Cotação de CDI ausente para 2026-11-23. "
             + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
-            response.Message);
+            response.LogDetail);
     }
 
     private static FixedIncomeAsset CriarCdbDe2026(IndexType indexType, decimal rate) =>

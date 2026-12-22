@@ -147,7 +147,7 @@ public class PositionCdiFutureProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de CDI ausente para 2026-11-23.", exception.Message);
+        Assert.Equal("Não temos a cotação do CDI de 23/11/2026. Escolha uma data até esse dia.", exception.Message);
     }
 
     [Theory]
@@ -208,7 +208,7 @@ public class PositionCdiFutureProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de CDI ausente para 2026-11-18.", exception.Message);
+        Assert.Equal("Não temos a cotação do CDI de 18/11/2026. Escolha uma data até esse dia.", exception.Message);
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public class PositionCdiFutureProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de CDI ausente para 2026-11-18.", exception.Message);
+        Assert.Equal("Não temos a cotação do CDI de 18/11/2026. Escolha uma data até esse dia.", exception.Message);
     }
 
     [Fact]
@@ -242,7 +242,7 @@ public class PositionCdiFutureProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de CDI ausente para 2026-11-16.", exception.Message);
+        Assert.Equal("Não temos a cotação do CDI de 16/11/2026. Escolha uma data até esse dia.", exception.Message);
     }
 
     [Fact]
@@ -301,7 +301,7 @@ public class PositionCdiFutureProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("fora do período coberto pelo calendário", exception.Message);
+        Assert.Contains("Só calculamos datas entre", exception.Message);
     }
 
     private static IndexRate[] SerieAte19() =>

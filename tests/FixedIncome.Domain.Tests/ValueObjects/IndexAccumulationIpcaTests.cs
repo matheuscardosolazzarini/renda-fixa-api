@@ -166,7 +166,7 @@ public class IndexAccumulationIpcaTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de IPCA ausente para 2026-02.", exception.Message);
+        Assert.Equal("Não temos a inflação (IPCA) de fevereiro de 2026. Escolha outro período.", exception.Message);
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public class IndexAccumulationIpcaTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("A data inicial não pode ser posterior à data final.", exception.Message);
+        Assert.Equal("A data inicial não pode ser depois da data final.", exception.Message);
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public class IndexAccumulationIpcaTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "Não há cotação de IPCA publicada no período de 2026-10-01 a 2026-10-31.", exception.Message);
+            "Ainda não temos a inflação (IPCA) de outubro de 2026. Escolha outro período.", exception.Message);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public class IndexAccumulationIpcaTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "Não há cotação de IPCA publicada no período de 2026-01-01 a 2026-03-31.", exception.Message);
+            "Ainda não temos a inflação (IPCA). Tente de novo mais tarde.", exception.Message);
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class IndexAccumulationIpcaTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 
     [Fact]
@@ -275,6 +275,6 @@ public class IndexAccumulationIpcaTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 }

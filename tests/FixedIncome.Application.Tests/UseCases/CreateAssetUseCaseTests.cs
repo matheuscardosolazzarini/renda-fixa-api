@@ -80,6 +80,28 @@ public class CreateAssetUseCaseTests
         Assert.Null(repository.AssetAdicionado);
     }
 
+    // RN-21: o nome de um valor por vez; lista e número não passam pelo conversor do enum.
+    [Theory]
+    [InlineData("Lci,Lca", "PreFixed", "assetType")]
+    [InlineData("1", "PreFixed", "assetType")]
+    [InlineData("Cdb", "Cdi,Ipca", "indexType")]
+    [InlineData("Cdb", "+1", "indexType")]
+    public async Task Lista_ou_numero_no_tipo_retorna_400_sem_gravar(string assetType, string indexType, string field)
+    {
+        // Arrange
+        var repository = new FixedIncomeAssetRepositoryStub();
+        var useCase = new CreateAssetUseCase(repository);
+        var request = CriarRequestValido() with { AssetType = assetType, IndexType = indexType };
+
+        // Act
+        var response = await useCase.ExecuteAsync(request);
+
+        // Assert
+        Assert.Equal(400, response.StatusCode);
+        Assert.Equal([field], response.Fields);
+        Assert.Null(repository.AssetAdicionado);
+    }
+
     [Theory]
     [InlineData("PreFixed", 100)]
     [InlineData("Ipca", 100)]
@@ -133,7 +155,7 @@ public class CreateAssetUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", response.Message);
+        Assert.Equal("A taxa pode ser no máximo 100% ao ano.", response.Message);
         Assert.Null(repository.AssetAdicionado);
     }
 
@@ -151,7 +173,7 @@ public class CreateAssetUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Rate deve ter no máximo 6 casas decimais.", response.Message);
+        Assert.Equal("A taxa pode ter no máximo 6 casas decimais.", response.Message);
         Assert.Null(repository.AssetAdicionado);
     }
 

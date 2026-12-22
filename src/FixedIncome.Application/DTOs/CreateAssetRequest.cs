@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace FixedIncome.Application.DTOs;
 
 public record CreateAssetRequest(
@@ -5,6 +7,6 @@ public record CreateAssetRequest(
     string Issuer,
     string AssetType,
     string IndexType,
-    decimal Rate,
-    DateOnly IssueDate,
-    DateOnly MaturityDate);
+    [Required] decimal? Rate,
+    [Required] DateOnly? IssueDate,
+    [Required] DateOnly? MaturityDate);

@@ -27,7 +27,7 @@ public class UpdateAssetUseCase : IUpdateAssetUseCase
 
         if (asset is null)
         {
-            return ApiResponse<AssetResponse>.NotFound($"Título com id {id} não encontrado.");
+            return AssetNotFound.Response<AssetResponse>(id);
         }
 
         try
@@ -38,9 +38,9 @@ public class UpdateAssetUseCase : IUpdateAssetUseCase
             asset.Update(
                 request.Name,
                 request.Issuer,
-                request.Rate,
-                request.IssueDate,
-                request.MaturityDate,
+                request.Rate!.Value,
+                request.IssueDate!.Value,
+                request.MaturityDate!.Value,
                 hasPositions);
 
             await _assetRepository.UpdateAsync(asset);
@@ -49,7 +49,7 @@ public class UpdateAssetUseCase : IUpdateAssetUseCase
         }
         catch (DomainException ex)
         {
-            return ApiResponse<AssetResponse>.BadRequest(ex.Message);
+            return ApiResponse<AssetResponse>.BadRequest(ex);
         }
         catch (ConcurrencyConflictException ex)
         {
