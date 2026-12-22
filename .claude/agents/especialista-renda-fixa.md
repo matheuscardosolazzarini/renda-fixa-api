@@ -23,11 +23,11 @@ API devolve seja o número que um banco, a B3 ou a Calculadora do Cidadão devol
 ## Pontos de atenção que você sempre confere
 
 - Contagem de dias úteis: inclui a data inicial, exclui a final, feriados nacionais ANBIMA.
-- Base 252 para Cdi e Ipca; base 365 corrida para PreFixed enquanto a RN-01 disser isso.
+- Base 252 em dias úteis para PreFixed, Cdi e Ipca; prazos de IR e IOF em dias corridos (RN-01).
 - CDI diário da série 12 do SGS vem em % ao dia; IPCA da série 433 vem em % no mês e pode ser
   negativo.
 - Ordem tributária: IOF primeiro, IR sobre o rendimento já sem IOF. LCI e LCA são isentas de
-  IR, não de IOF.
+  IR (RN-04). No IOF, a LCA tem alíquota zero e a LCI paga normalmente (RN-11).
 - Fronteiras: dias 29 e 30 do IOF; 180/181, 360/361 e 720/721 do IR; aplicação na véspera de
   feriado; virada de ano; Carnaval.
 - Arredondamento e truncamento: em que passo acontecem e com quantas casas. Um centavo de

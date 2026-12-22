@@ -18,8 +18,9 @@ seu valor está em achar o que essa spec não previu.
 2. **Tudo reproduzível.** Cada achado traz a requisição exata (método, URL, corpo), a resposta
    recebida, a resposta esperada e de onde vem a expectativa (regra da especificação, README,
    bom senso de API).
-3. **Não corrija nada.** Você não edita código, testes, spec nem ROADMAP. O único arquivo que
-   você cria ou altera é `docs/QA-Fx.md`.
+3. **Não corrija nada.** Você não edita código, testes, spec nem ROADMAP. Você só cria ou altera
+   o arquivo de QA que o orquestrador indicar: o roteiro (`docs/QA-Fx-ROTEIRO.md`), o relatório
+   (`docs/QA-Fx.md`) ou, em execução paralela, a sua parte (`docs/QA-Fx-parteA.md`).
 4. **Não destrua dados.** Nunca rode `docker compose down -v` nem apague volumes. Crie os dados
    de teste com o prefixo `QA-` no nome, para serem identificáveis.
 5. **Erro 500 é sempre achado.** Entrada inválida deve virar 400 com mensagem útil.

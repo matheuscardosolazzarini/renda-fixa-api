@@ -21,8 +21,10 @@ pode abrir o Docker Desktop antes de usar um caminho alternativo.
 
 ## Etapa 3 — Execução
 
-Chame o `qa-exploratorio` (Sonnet) com o roteiro. Roteiros independentes podem ir para duas
-instâncias em paralelo, mas cada uma escreve numa seção separada do relatório.
+Chame o `qa-exploratorio` (Sonnet) com o roteiro e o arquivo em que ele deve escrever. Roteiros
+independentes podem ir para duas instâncias em paralelo, cada uma no próprio arquivo
+(`docs/QA-$ARGUMENTS-parteA.md` e `docs/QA-$ARGUMENTS-parteB.md`); no fim, você reúne o veredito e
+os bugs em `docs/QA-$ARGUMENTS.md`.
 
 ## Etapa 4 — Triagem
 

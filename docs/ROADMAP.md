@@ -14,7 +14,7 @@ Como usar este roadmap:
 
 ## Como executar uma fase
 
-No Claude Code, rode `/executar-fase F7` (ou F8, F9, F10, F11, F12, F13, F14). Para o Codex implementar no lugar do agente `implementador`, use `/executar-fase-codex` com a mesma fase. O comando, em `.claude/commands/executar-fase.md`, coordena quatro agentes de `.claude/agents/`:
+No Claude Code, rode `/executar-fase` com a fase como argumento (ex.: `/executar-fase F16`). O comando, em `.claude/commands/executar-fase.md`, coordena cinco agentes de `.claude/agents/`:
 
 | Agente | Papel |
 |---|---|
