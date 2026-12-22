@@ -11,7 +11,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IImportIndexRatesUseCase
 {
-    Task<ApiResponse<ImportIndexRatesResponse>> ExecuteAsync();
+    Task<ApiResponse<ImportIndexRatesResponse>> ExecuteAsync(CancellationToken cancellationToken = default);
 }
 
 public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
@@ -36,7 +36,7 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
         _logger = logger;
     }
 
-    public async Task<ApiResponse<ImportIndexRatesResponse>> ExecuteAsync()
+    public async Task<ApiResponse<ImportIndexRatesResponse>> ExecuteAsync(CancellationToken cancellationToken = default)
     {
         // R-01: "até hoje" é a data de Brasília; a UTC entre 21h e 24h já é a do dia seguinte.
         var today = DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime);
@@ -49,9 +49,9 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
         // Um tipo que falha não impede o outro: cada um é importado e registrado à parte.
         try
         {
-            (cdiImported, cdiDiscarded) = await ImportCdiAsync(today);
+            (cdiImported, cdiDiscarded) = await ImportCdiAsync(today, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!IsRequestedCancellation(ex, cancellationToken))
         {
             // Falha do provedor, dado inválido (DomainException, FormatException, JsonException) ou
             // do banco: a importação roda em segundo plano e não pode derrubar o processo.
@@ -61,9 +61,9 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
 
         try
         {
-            ipcaImported = await ImportIpcaAsync(today);
+            ipcaImported = await ImportIpcaAsync(today, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!IsRequestedCancellation(ex, cancellationToken))
         {
             _logger.LogError(ex, "Falha ao importar as cotações de {IndexType}.", IndexType.Ipca);
             failedTypes.Add(IndexType.Ipca);
@@ -79,10 +79,15 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
             new ImportIndexRatesResponse(cdiImported, cdiDiscarded, ipcaImported));
     }
 
+    // Desligamento pedido por quem chamou não é falha de importação. Um cancelamento que o token não pediu,
+    // como o estouro do limite de tempo do SGS, continua registrado.
+    private static bool IsRequestedCancellation(Exception exception, CancellationToken cancellationToken) =>
+        exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
+
     // A busca parte do próximo dia útil após a última data importada, e não do dia seguinte: cotação
     // de CDI em dia não útil é descartada e não avança a última data, então partir de "last + 1"
     // pediria a mesma data (e repetiria o mesmo aviso) a cada execução.
-    private async Task<(int Imported, int Discarded)> ImportCdiAsync(DateOnly today)
+    private async Task<(int Imported, int Discarded)> ImportCdiAsync(DateOnly today, CancellationToken cancellationToken)
     {
         var last = await _indexRateRepository.GetLastReferenceDateAsync(IndexType.Cdi);
         var calendar = new BusinessDayCalendar(await _holidayRepository.GetAllAsync());
@@ -93,7 +98,7 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
             return (0, 0);
         }
 
-        var fetched = (await _provider.FetchAsync(IndexType.Cdi, from, today)).ToList();
+        var fetched = (await _provider.FetchAsync(IndexType.Cdi, from, today, cancellationToken)).ToList();
         if (fetched.Count == 0)
         {
             return (0, 0);
@@ -120,7 +125,7 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
         return (accepted.Count, fetched.Count - accepted.Count);
     }
 
-    private async Task<int> ImportIpcaAsync(DateOnly today)
+    private async Task<int> ImportIpcaAsync(DateOnly today, CancellationToken cancellationToken)
     {
         var last = await _indexRateRepository.GetLastReferenceDateAsync(IndexType.Ipca);
 
@@ -133,7 +138,7 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
             return 0;
         }
 
-        var fetched = (await _provider.FetchAsync(IndexType.Ipca, from, today)).ToList();
+        var fetched = (await _provider.FetchAsync(IndexType.Ipca, from, today, cancellationToken)).ToList();
 
         await _indexRateRepository.UpsertAsync(fetched);
 

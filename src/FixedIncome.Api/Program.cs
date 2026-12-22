@@ -1,13 +1,16 @@
 using System.Text.Json.Serialization;
 using FixedIncome.Api.Errors;
 using FixedIncome.Api.Filters;
+using FixedIncome.Api.Formatters;
 using FixedIncome.Api.Middleware;
 using FixedIncome.Application;
 using FixedIncome.Application.Common;
 using FixedIncome.Infrastructure;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using System.Globalization;
 using System.Threading.RateLimiting;
 
@@ -160,6 +163,15 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 // mudar silenciosamente o contrato numérico da API.
 builder.Services.AddControllers(options => options.Filters.Add<ErrorDetailLoggingFilter>())
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// O leitor de JSON padrão é trocado por um que recusa o Content-Type que ele não conseguiria ler.
+builder.Services.AddOptions<MvcOptions>().Configure<IOptions<JsonOptions>, ILogger<SystemTextJsonInputFormatter>>(
+    (options, json, logger) =>
+    {
+        var index = options.InputFormatters.IndexOf(
+            options.InputFormatters.OfType<SystemTextJsonInputFormatter>().Single());
+        options.InputFormatters[index] = new ReadableContentTypeJsonInputFormatter(json.Value, logger);
+    });
 
 // Sem isso, o contrato ApiResponse<T> só vale para o que passa pelo model binding: falha de
 // desserialização, GUID/data inválidos na rota ou query e campo obrigatório ausente cairiam

@@ -52,7 +52,7 @@ public class IndexRatesImportJob : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var useCase = scope.ServiceProvider.GetRequiredService<IImportIndexRatesUseCase>();
 
-            var response = await useCase.ExecuteAsync();
+            var response = await useCase.ExecuteAsync(stoppingToken);
 
             if (response.Success)
             {

@@ -32,7 +32,8 @@ public class SgsIndexRateProvider : IIndexRateProvider
         _logger = logger;
     }
 
-    public async Task<IEnumerable<IndexRate>> FetchAsync(IndexType type, DateOnly from, DateOnly to)
+    public async Task<IEnumerable<IndexRate>> FetchAsync(
+        IndexType type, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
     {
         var series = type switch
         {
@@ -54,7 +55,7 @@ public class SgsIndexRateProvider : IIndexRateProvider
                 windowEnd = to;
             }
 
-            rates.AddRange(await FetchWindowAsync(type, series, windowStart, windowEnd));
+            rates.AddRange(await FetchWindowAsync(type, series, windowStart, windowEnd, cancellationToken));
 
             windowStart = windowEnd.AddDays(1);
         }
@@ -62,7 +63,8 @@ public class SgsIndexRateProvider : IIndexRateProvider
         return rates;
     }
 
-    private async Task<IEnumerable<IndexRate>> FetchWindowAsync(IndexType type, int series, DateOnly from, DateOnly to)
+    private async Task<IEnumerable<IndexRate>> FetchWindowAsync(
+        IndexType type, int series, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         // O SGS responde 400 quando dataInicial == dataFinal. Para um período de um dia, a consulta
         // começa na véspera e o resultado é filtrado abaixo para manter só o período pedido.
@@ -75,7 +77,7 @@ public class SgsIndexRateProvider : IIndexRateProvider
         var url = $"dados/serie/bcdata.sgs.{series}/dados?formato=json" +
                   $"&dataInicial={Format(queryFrom)}&dataFinal={Format(to)}";
 
-        using var response = await _httpClient.GetAsync(url);
+        using var response = await _httpClient.GetAsync(url, cancellationToken);
 
         // Só o 404 significa período sem dado publicado: o BC responde 404 com "Value(s) not found".
         // Qualquer outro erro (400, 406 por janela acima de 10 anos, 408, 429, 5xx...) é falha
@@ -87,7 +89,7 @@ public class SgsIndexRateProvider : IIndexRateProvider
 
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync();
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
             if (body.Length > MaxErrorBodyLength)
             {
                 body = body[..MaxErrorBodyLength];
@@ -101,7 +103,7 @@ public class SgsIndexRateProvider : IIndexRateProvider
 
         // Para o mesmo período sem dado, o SGS alterna entre 404 e 200, sempre com o corpo
         // {"erro":{"statusCode":404,...}}. O 200 com esse corpo é a mesma ausência de cotação.
-        var content = await response.Content.ReadAsStringAsync();
+        var content = await response.Content.ReadAsStringAsync(cancellationToken);
         if (IsNotFoundErrorBody(content))
         {
             return NoQuotes(series, 200, queryFrom, to);

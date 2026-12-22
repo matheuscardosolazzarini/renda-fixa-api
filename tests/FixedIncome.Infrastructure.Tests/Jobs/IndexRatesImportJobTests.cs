@@ -142,7 +142,7 @@ public class IndexRatesImportJobTests
         public bool FailResponse { get; init; }
         public TaskCompletionSource? CancelWhenReleased { get; init; }
 
-        public Task<ApiResponse<ImportIndexRatesResponse>> ExecuteAsync()
+        public Task<ApiResponse<ImportIndexRatesResponse>> ExecuteAsync(CancellationToken cancellationToken)
         {
             var call = Interlocked.Increment(ref _calls);
             _signal.Release();

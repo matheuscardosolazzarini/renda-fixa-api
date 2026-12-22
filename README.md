@@ -110,7 +110,8 @@ datas de um título com aportes):
   investimento que não existe traz `["assetId"]`.
 - O 415 quer dizer que o corpo não foi enviado como `application/json`. Essa dica saiu da
   mensagem, que só diz que o formato não foi reconhecido: envie o cabeçalho `Content-Type` como
-  `application/json`.
+  `application/json`. Um cabeçalho malformado, como
+  `application/json; charset=`, também dá 415.
 - Campo obrigatório que falta ou vem `null` no `POST` ou no `PUT` dá 400, e a resposta cita todos os
   que faltam: `{}` traz todos os campos do pedido em `fields`. Essa checagem vem antes da busca do
   investimento.
@@ -129,7 +130,8 @@ a cada 6 horas. As séries publicam no máximo uma vez por dia, então a repeti�
 recuperar falhas temporárias do provedor sem intervenção manual.
 
 Cada consulta tem 30 s por tentativa e 120 s no total, contando a leitura do corpo. Se o tempo acaba, a
-falha vai para o log, e o ciclo seguinte tenta de novo sem reiniciar a API.
+falha vai para o log, e o ciclo seguinte tenta de novo sem reiniciar a API. Desligar a API
+no meio da importação cancela a consulta, sem registrar falha, e cada série só é gravada inteira.
 
 A importação é controlada por `IndexRatesImport:Enabled` no `appsettings.json` (em variável de
 ambiente, `IndexRatesImport__Enabled`). Ela fica
@@ -1207,7 +1209,7 @@ Os scripts `.sh` de `infra/aws/` são sempre chamados com `bash` e não dependem
 dotnet test
 ```
 
-1639 testes, executados a cada push pelo GitHub Actions.
+1677 testes, executados a cada push pelo GitHub Actions.
 
 **Docker precisa estar em execução.** Os testes de repositório (`FixedIncome.Infrastructure.Tests`)
 e de ponta a ponta (`FixedIncome.Api.Tests`) rodam contra um PostgreSQL 16 real, subido pelo
@@ -1227,9 +1229,9 @@ dotnet test tests/FixedIncome.Architecture.Tests
 | Camada | Testes | Linha | Branch |
 |---|---|---|---|
 | Domain | 813 | 98,3% | 100% |
-| Application | 226 | 95,6% | 98,2% |
-| Infrastructure | 189 | 99,1% | 98,5% |
-| Api | 403 | 99,5% | 96,4% |
+| Application | 229 | 95,6% | 98,3% |
+| Infrastructure | 193 | 99,1% | 98,5% |
+| Api | 434 | 99,5% | 96,5% |
 | Architecture | 8 | sem cobertura | sem cobertura |
 
 O projeto `FixedIncome.Architecture.Tests` só verifica dependências entre camadas e não tem código de

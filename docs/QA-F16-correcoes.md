@@ -240,12 +240,12 @@ Os dois achados novos se reproduziram no Kestrel, com a requisição registrada.
 
 - **NOVO-1: corrigido.** É o resto do BUG-2 ("malformado dá 400"). O middleware passou a tratar também a
   `IOException` com `OverflowException` por dentro, com teste no Kestrel real visto falhando antes.
-- **NOVO-2: pendente, severidade alta, anterior à fase.** Não é um dos seis casos, e corrigir muda mais um status.
-  Fica no ROADMAP para decisão do Matheus.
+- **NOVO-2: corrigido depois, por decisão do Matheus em 22/12/2026.** Severidade alta, anterior à fase. Agora dá
+  415 com a D6 (D-16 da spec).
 - **RC-1: limite aceito.** O leitor de JSON para no primeiro valor de tipo errado, como na O-2 da validação. Está
   escrito na D-12.
 - **RC-2: corrigido.** A lista de invisíveis da D-14 estava incompleta e passou a seguir a propriedade Unicode
   Default_Ignorable_Code_Point.
 
-Esta reexecução rodou antes dessas duas correções. O que mudou depois foi conferido na revalidação
-(`docs/VALIDACAO-F16.md`).
+Esta reexecução rodou antes dessas três correções. O que mudou depois foi conferido na revalidação e,
+no caso do NOVO-2, na última rodada (`docs/VALIDACAO-F16.md`).

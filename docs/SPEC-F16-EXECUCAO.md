@@ -4,7 +4,7 @@ Status: aprovada (21/12/2026)
 
 Aprovada pelo Matheus com ajustes na B2, na C7, na C10 e na C11, depois de duas revisões do
 `revisor-arquitetura`, a segunda sem bloqueante. Ampliada em 22/12/2026, por decisão dele, com a seção
-"Correções do QA" (D-11 a D-15, passos P7 a P11).
+"Correções do QA" (D-11 a D-17, passos P7 a P14).
 
 Documento de execução para agente. Objetivo: a `message` de toda resposta 4xx passa a ser um texto que
 o front mostra como está para uma pessoa leiga, e o envelope ganha `fields`, com os campos do pedido
@@ -42,7 +42,7 @@ Como o código está hoje:
 ## Fora de escopo
 
 - Mudança de status HTTP, de regra de negócio ou de validação. Só mudam o texto e o campo novo. Exceção: os
-  seis bugs do QA (seção "Correções do QA", decisão do Matheus em 22/12/2026).
+  bugs do QA corrigidos na fase (seção "Correções do QA", decisões do Matheus em 22/12/2026).
 - Mudanças no `renda-fixa-web`, inclusive o servidor falso do SGS.
 - Valor máximo do depósito por causa da precisão do JSON (QA-W4-05 do front).
 - Mensagem de 5xx, textos de log e de falha de inicialização.
@@ -388,8 +388,9 @@ mudarem texto já aprovado:
 
 ## Correções do QA (22/12/2026)
 
-O Matheus decidiu corrigir na própria F16 os seis bugs do `docs/QA-F16.md`, que já existiam na `main`. São a
-única exceção a "nenhum status muda". Os textos A20, A21 e D9 e o uso da D3 e da D7 abaixo foram aprovados
+O Matheus decidiu corrigir na própria F16 os seis bugs do `docs/QA-F16.md`, que já existiam na `main`, e
+depois o NOVO-2 do `docs/QA-F16-correcoes.md` (D-16) e o cancelamento da importação (D-17). São a única exceção
+a "nenhum status muda". Os textos A20, A21 e D9 e o uso da D3 e da D7 abaixo foram aprovados
 por ele.
 
 **D-11. O limite de tempo cobre o corpo do SGS (BUG-4).** Hoje o limite por tentativa (10 s) e o total (30 s)
@@ -443,6 +444,29 @@ mais do que o pedido. A rota `{indexType}` não muda.
 `BadHttpRequestException`: também dá 400 com a D3 (NOVO-1 da reexecução do QA). Sempre no envelope, com `fields` vazia. São erros
 de quem chama: vão ao log em Information, e não como erro da API. UTF-16 válido continua aceito.
 
+**D-16. `Content-Type` com parâmetro vazio (NOVO-2, decisão do Matheus em 22/12/2026).** Com `charset=`, `x=` ou
+`boundary=` no fim do cabeçalho, o ASP.NET Core lança `ArgumentOutOfRangeException` ao procurar o charset, já
+dentro da leitura do corpo, e a API respondia 500. Passa a responder 415 com a D6, no envelope e com `fields` vazia.
+
+- O cabeçalho é julgado antes da leitura do corpo, no leitor de JSON, com o mesmo interpretador que falharia
+  (`MediaType`), e só com o texto do cabeçalho. O middleware **não** captura `ArgumentOutOfRangeException`: a de
+  qualquer outra origem continua 500 e vai ao log como erro.
+- Nada que é aceito hoje muda: `charset` sem `=`, `charset=;`, `charset=; x=`, `x=;`, `charset=utf-8; x=` e
+  `x=; y=`. Uma regra de texto do tipo "termina em =" recusaria algumas dessas.
+- `multipart/form-data; boundary=` continua 400 com a D3, e um `GET` com o cabeçalho malformado continua 200: não
+  passam pelo leitor de JSON.
+- Sem corpo, o `POST` e o `PUT` com o cabeçalho malformado passam de 400 (D3) para 415 (D6): o cabeçalho é julgado
+  antes de se ver que não há corpo.
+
+**D-17. Cancelamento da importação (decisão do Matheus em 22/12/2026).** O `stoppingToken` do job vai ao caso de
+uso, ao provedor e à consulta HTTP. Desligar a API no meio encerra logo, inclusive durante a espera entre
+tentativas:
+
+- o cancelamento pedido pelo desligamento sobe sem virar "Falha ao importar" nem "Falha inesperada". Estouro do
+  limite de tempo do SGS continua sendo falha, com log;
+- nada é gravado pela metade: a série só é gravada depois de buscada inteira, num único comando SQL. Se o CDI já
+  tinha sido gravado e o cancelamento veio no IPCA, o CDI fica, e a próxima partida busca o que falta.
+
 ### Passos das correções
 
 Cada um começa pelo teste, visto falhando.
@@ -452,6 +476,9 @@ Cada um começa pelo teste, visto falhando.
 - **P9 (Sonnet).** D-14. Testes 27 e 28.
 - **P10 (Sonnet).** D-15. Testes 29 e 30.
 - **P11.** README, `FixedIncome.Api.http` se citar algum caso, e ROADMAP.
+- **P12 (Sonnet).** D-16. Teste 31.
+- **P13 (Sonnet).** D-17. Testes 32 e 33.
+- **P14.** RN-21, ROADMAP, README e `VALIDACAO-F16.md`.
 
 ### Testes das correções
 
@@ -475,6 +502,13 @@ Cada um começa pelo teste, visto falhando.
     de chegar dá 408 e `chunked` malformado dá 400, com texto e envelope exatos.
 30. `charset=utf-16` com bytes inválidos dá 400 com a D3 nas três rotas; o mesmo pedido em UTF-16 válido dá
     201. Outra exceção continua dando 500 e indo ao log como erro.
+
+31. Nas três rotas de escrita, `charset=`, `charset= `, `x=`, `boundary=` e `x=1; y=` dão 415 com a D6 e `fields`
+    vazia, com e sem corpo. As formas aceitas da D-16 continuam aceitas; `multipart/form-data; boundary=` continua 400 e o `GET`,
+    200. `ArgumentOutOfRangeException` de outra origem continua 500 com log de erro.
+32. Job parado durante uma consulta que não termina, e durante a espera entre tentativas: encerra em pouco tempo,
+    sem log de falha e sem cotação gravada. Com o CDI já gravado e o cancelamento no IPCA, o CDI fica inteiro.
+33. Estouro do limite de tempo, sem desligamento, continua registrado como falha.
 
 Testes existentes podem mudar só onde afirmam o comportamento corrigido aqui. Cada um é listado no relatório
 do passo.

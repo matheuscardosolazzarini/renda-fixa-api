@@ -268,6 +268,47 @@ public class ImportIndexRatesUseCaseTests
         Assert.NotNull(harness.Repository.Get(IndexType.Cdi, new DateOnly(2025, 4, 16)));
     }
 
+    [Theory]
+    [InlineData(IndexType.Cdi)]
+    [InlineData(IndexType.Ipca)]
+    public async Task Cancelamento_pedido_pelo_chamador_sobe_sem_virar_falha_e_sem_gravar_a_serie(IndexType cancelled)
+    {
+        // Arrange
+        var harness = new Harness();
+        harness.Provider.Add(
+            new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 16), 0.05m),
+            new IndexRate(IndexType.Ipca, new DateOnly(2025, 3, 1), 0.56m));
+        harness.Provider.FailWith(cancelled, new TaskCanceledException());
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        // Act
+        var act = () => harness.UseCase.ExecuteAsync(cancellation.Token);
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(act);
+        Assert.Empty(harness.Logger.Entries);
+        // O que foi gravado antes do cancelamento fica; a série cancelada e as seguintes, não.
+        Assert.Equal(cancelled == IndexType.Cdi ? 0 : 1, harness.Repository.Count);
+    }
+
+    [Fact]
+    public async Task Cancelamento_que_o_chamador_nao_pediu_continua_registrado_como_falha()
+    {
+        // Arrange
+        var harness = new Harness();
+        var timeout = new TaskCanceledException("Tempo esgotado.");
+        harness.Provider.FailWith(IndexType.Cdi, timeout);
+        using var cancellation = new CancellationTokenSource();
+
+        // Act
+        var response = await harness.UseCase.ExecuteAsync(cancellation.Token);
+
+        // Assert
+        Assert.Equal(500, response.StatusCode);
+        Assert.Contains(harness.Logger.Entries, e => e.Level == LogLevel.Error && e.Exception == timeout);
+    }
+
     private sealed class Harness
     {
         public IndexRateProviderStub Provider { get; } = new();
@@ -316,7 +357,8 @@ public class ImportIndexRatesUseCaseTests
 
         public void FailWith(IndexType type, Exception failure) => _failures[type] = failure;
 
-        public Task<IEnumerable<IndexRate>> FetchAsync(IndexType type, DateOnly from, DateOnly to)
+        public Task<IEnumerable<IndexRate>> FetchAsync(
+            IndexType type, DateOnly from, DateOnly to, CancellationToken cancellationToken)
         {
             Calls.Add((type, from, to));
 

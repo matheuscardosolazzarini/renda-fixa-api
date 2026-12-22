@@ -335,3 +335,48 @@ diferença de status nem de `data` (ids normalizados); a única mensagem diferen
 - CI, PR e imagem no GHCR: não há push. `docker compose` não foi usado, para não tomar os contêineres
   existentes; a imagem foi montada e executada com nomes próprios.
 - Ao fechar a fase: o README e o parágrafo "Status" da F16 no ROADMAP ainda citam 1394 testes e 95,47%.
+
+## `Content-Type` malformado e cancelamento da importação (22/12/2026)
+
+Última rodada da fase, sobre o commit `a8a7185`: decisões D-16 e D-17 da spec, pedidas pelo Matheus. Conferida
+pelo coordenador, com o `revisor-arquitetura` só neste diff. O `verificador-de-fase` e o QA não rodaram de novo.
+Com ela, o NOVO-2 deixa de estar pendente.
+
+| Verificação | Resultado |
+|---|---|
+| Build Debug e Release, sem incremental | 0 warnings, 0 erros |
+| Domain | 813 de 813 |
+| Application | 229 de 229 (eram 226) |
+| Infrastructure | 193 de 193 (eram 189) |
+| Api | 434 de 434 (eram 403) |
+| Architecture | 8 de 8 |
+| Total | **1677** (eram 1639) |
+| Stryker | não rodou: o Domain não mudou. Vale o de antes, 96,22% |
+| Revisão de arquitetura | aprovada, sem bloqueante nem importante |
+
+Na primeira execução, o Architecture deu 2 falhas porque rodou com o coletor de cobertura, que injeta nas DLLs um
+tipo que o NetArchTest não carrega. O CI roda esse projeto sem cobertura; assim, passa inteiro.
+
+### Os testes falham sem a correção
+
+| Caso | Antes | Depois |
+|---|---|---|
+| 8 cabeçalhos com parâmetro vazio no fim (`charset=`, `x=`, `boundary=`...), nas três rotas de escrita | 500 | 415, D6, `fields` vazia |
+| Desligar durante a leitura de um corpo que não termina | o job não parou em 10 s | para, sem falha no log e sem cotação |
+| Desligar durante a espera entre tentativas | o job não parou em 10 s | idem |
+| Desligar na consulta do IPCA, com o CDI gravado | o job não parou em 10 s | para; o CDI fica inteiro |
+| Caso de uso com o token cancelado | registrava a falha e seguia | o cancelamento sobe, sem gravar a série |
+
+O que não podia mudar: 12 formas aceitas continuam gravando nas três rotas; `charset=xyz`, `charset=""` e
+`text/plain` continuam 415; `multipart/form-data; boundary=` continua 400; o `GET` continua 200;
+`ArgumentOutOfRangeException` de outra origem continua 500 com log de erro; estouro do limite de tempo do SGS
+continua registrado como falha. O revisor comparou o leitor antigo e o novo em cerca de 3 milhões de cabeçalhos
+gerados: nenhum aceito passou a ser recusado. O `swagger.json` ficou idêntico.
+
+### Limites
+
+- Sem corpo, o `POST` e o `PUT` com o cabeçalho malformado passaram de 400 para 415, porque o cabeçalho é
+  julgado primeiro.
+- Se a conexão com o SGS cair no mesmo instante do desligamento, a falha ainda é registrada. É proposital:
+  ignorar qualquer erro durante a parada esconderia falha real.
+- CI: só roda no PR.
