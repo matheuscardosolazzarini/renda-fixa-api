@@ -64,10 +64,12 @@ public class PositionProjectionFlowTests(PostgreSqlFixture postgres) : ApiTestBa
         Assert.All(responses, response => Assert.Equal(expectedStatus, (int)response.StatusCode));
         if (expectedStatus == 400)
         {
-            foreach (var response in responses)
+            // A primeira rota é a do depósito; o resumo e o título citam o investimento (D-6).
+            for (var index = 0; index < responses.Count; index++)
             {
-                using var json = await ReadJsonAsync(response);
-                Assert.Equal("O fator de crescimento está fora do intervalo representável.",
+                var prefix = index == 0 ? "" : "Não foi possível calcular o investimento \"CDB legado\". ";
+                using var json = await ReadJsonAsync(responses[index]);
+                Assert.Equal(prefix + "O resultado é grande demais para ser calculado.",
                     json.RootElement.GetProperty("message").GetString());
             }
         }
@@ -198,7 +200,7 @@ public class PositionProjectionFlowTests(PostgreSqlFixture postgres) : ApiTestBa
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var json = await ReadJsonAsync(response);
         Assert.Equal(
-            "Data 2051-06-01 fora do período coberto pelo calendário (2020-01-01 a 2050-12-31).",
+            "Só calculamos datas entre 01/01/2020 e 31/12/2050. Escolha outra data.",
             json.RootElement.GetProperty("message").GetString());
     }
 

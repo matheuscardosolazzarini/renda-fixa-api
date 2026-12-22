@@ -48,7 +48,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 
     [Theory]
@@ -142,7 +142,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 
     [Theory]
@@ -191,7 +191,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("Asset é obrigatório", exception.Message);
+        Assert.Contains("O investimento é obrigatório", exception.Message);
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("InvestedAmount deve ser maior que zero", exception.Message);
+        Assert.Contains("O valor do depósito precisa ser maior que zero.", exception.Message);
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("ApplicationDate deve estar entre a emissão e o vencimento", exception.Message);
+        Assert.Contains("A data do depósito precisa estar entre a emissão", exception.Message);
     }
 
     [Fact]
@@ -280,7 +280,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("data de referência não pode ser anterior à data de aporte", exception.Message);
+        Assert.Contains("data escolhida é anterior ao depósito", exception.Message);
     }
 
     [Fact]
@@ -295,7 +295,8 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("IndexType não suportado: 99", exception.Message);
+        Assert.Equal("Não sabemos calcular este tipo de rendimento.", exception.Message);
+        Assert.Equal("IndexType não suportado: 99.", exception.Detail);
     }
 
     [Fact]
@@ -311,7 +312,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("Não há cotação de IPCA publicada", exception.Message);
+        Assert.Contains("Ainda não temos a inflação (IPCA)", exception.Message);
     }
 
     private static readonly MarketData Market = TestMarket.Create();
@@ -380,7 +381,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("InvestedAmount deve ser menor que 10000000000000000.", exception.Message);
+        Assert.Equal("O valor do depósito precisa ser menor que R$ 10.000.000.000.000.000.", exception.Message);
     }
 
     // B-07: InvestedAmount guarda 2 casas; 10,999 seria gravado como 11,00 e ecoado como 10,999.
@@ -418,7 +419,7 @@ public class PositionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("InvestedAmount deve ter no máximo 2 casas decimais.", exception.Message);
+        Assert.Equal("O valor do depósito pode ter no máximo 2 casas decimais.", exception.Message);
     }
 
     [Fact]

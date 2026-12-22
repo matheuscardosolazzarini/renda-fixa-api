@@ -117,7 +117,7 @@ public class GetIndexAccumulationUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("A data inicial não pode ser posterior à data final.", response.Message);
+        Assert.Equal("A data inicial não pode ser depois da data final.", response.Message);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public class GetIndexAccumulationUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Só há cotação para CDI e IPCA.", response.Message);
+        Assert.Equal("Só temos cotações do CDI e da inflação (IPCA).", response.Message);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class GetIndexAccumulationUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            "Não há cotação de CDI publicada no período de 2026-11-23 a 2026-11-26.", response.Message);
+            "Não há cotação do CDI entre 23/11/2026 e 25/11/2026. Escolha outro período.", response.Message);
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class GetIndexAccumulationUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            "Não há cotação de IPCA publicada no período de 2026-10-01 a 2026-10-31.", response.Message);
+            "Ainda não temos a inflação (IPCA) de outubro de 2026. Escolha outro período.", response.Message);
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public class GetIndexAccumulationUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Cotação de CDI ausente para 2026-11-17.", response.Message);
+        Assert.Equal("Não temos a cotação do CDI de 17/11/2026. Escolha outro período.", response.Message);
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public class GetIndexAccumulationUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Contains("fora do período coberto pelo calendário", response.Message);
+        Assert.Contains("Só temos o CDI a partir de janeiro de 2025.", response.Message);
     }
 
     private static GetIndexAccumulationUseCase CriarCaso(params IndexRate[] rates)

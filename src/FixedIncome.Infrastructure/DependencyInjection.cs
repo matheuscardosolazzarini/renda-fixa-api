@@ -14,7 +14,8 @@ namespace FixedIncome.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services, string connectionString, Uri? sgsBaseAddress = null)
     {
         services.AddDbContext<FixedIncomeDbContext>(options => options.UseNpgsql(connectionString));
 
@@ -24,7 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IIndexRateRepository, IndexRateRepository>();
 
         var sgsClient = services.AddHttpClient<IIndexRateProvider, SgsIndexRateProvider>(client =>
-            client.BaseAddress = SgsIndexRateProvider.BaseAddress);
+            client.BaseAddress = sgsBaseAddress ?? SgsIndexRateProvider.BaseAddress);
 
         // A ordem importa: o primeiro handler registrado é o mais externo. A checagem do corpo vem
         // depois da resiliência para o retry enxergar a falha que ela levanta.

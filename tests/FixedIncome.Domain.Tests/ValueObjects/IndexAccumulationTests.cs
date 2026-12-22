@@ -31,7 +31,7 @@ public class IndexAccumulationTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class IndexAccumulationTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 
     [Fact]

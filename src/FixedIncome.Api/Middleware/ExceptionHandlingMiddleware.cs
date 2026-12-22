@@ -26,7 +26,7 @@ public class ExceptionHandlingMiddleware
         catch (DomainException ex)
         {
             _logger.LogWarning(ex, "Violação de regra de negócio capturada pelo middleware.");
-            await WriteResponseAsync(context, ApiResponse<object>.BadRequest(ex.Message));
+            await WriteResponseAsync(context, ApiResponse<object>.BadRequest(ex));
         }
         catch (Exception ex)
         {

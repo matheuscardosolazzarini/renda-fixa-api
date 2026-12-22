@@ -39,7 +39,7 @@ public class GetPortfolioSummaryUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", response.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", response.Message);
     }
 
     [Fact]
@@ -383,7 +383,7 @@ public class GetPortfolioSummaryUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Contains("2025-04-02", response.Message);
+        Assert.Contains("02/04/2025", response.Message);
     }
 
     [Fact]
@@ -401,9 +401,13 @@ public class GetPortfolioSummaryUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            $"Posição {position.Id} (título 'Título Teste'): Cotação de CDI ausente para 2025-04-02. "
-            + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
+            "Não foi possível calcular o investimento \"Título Teste\". "
+            + "Não temos a cotação do CDI de 02/04/2025. Escolha uma data até esse dia.",
             response.Message);
+        Assert.Equal(
+            $"Depósito {position.Id}: Cotação de CDI ausente para 2025-04-02. "
+            + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
+            response.LogDetail);
     }
 
     [Fact]
@@ -440,8 +444,11 @@ public class GetPortfolioSummaryUseCaseTests
         Assert.Equal(400, response.StatusCode);
         // B-05: cita a data enviada (e não a véspera) e o período coberto inteiro.
         Assert.Equal(
-            "Data 2031-06-01 fora do período coberto pelo calendário (2025-01-01 a 2030-12-31).",
+            "Não foi possível calcular o investimento \"Título Teste\". "
+            + "Só calculamos datas entre 01/01/2025 e 31/12/2030. Escolha outra data.",
             response.Message);
+        Assert.Equal(["referenceDate"], response.Fields);
+        Assert.StartsWith($"Depósito {position.Id}: Data ", response.LogDetail);
     }
 
     [Fact]
@@ -466,7 +473,9 @@ public class GetPortfolioSummaryUseCaseTests
 
         // Assert
         Assert.Equal(404, response.StatusCode);
-        Assert.Contains(position.Id.ToString(), response.Message);
+        Assert.Equal("Não encontramos o investimento de um dos depósitos.", response.Message);
+        Assert.Empty(response.Fields);
+        Assert.Contains(position.Id.ToString(), response.LogDetail);
     }
 
     [Fact]
@@ -616,7 +625,9 @@ public class GetPortfolioSummaryUseCaseTests
 
         // Assert
         Assert.Equal(404, response.StatusCode);
-        Assert.Contains(position.Id.ToString(), response.Message);
+        Assert.Equal("Não encontramos o investimento de um dos depósitos.", response.Message);
+        Assert.Empty(response.Fields);
+        Assert.Contains(position.Id.ToString(), response.LogDetail);
     }
 
     [Fact]
@@ -633,7 +644,7 @@ public class GetPortfolioSummaryUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("O calendário precisa de ao menos um feriado para definir o período coberto.", response.Message);
+        Assert.Equal("Não conseguimos concluir agora, porque falta o calendário de feriados. Tente de novo mais tarde.", response.Message);
     }
 
     [Fact]
@@ -1043,7 +1054,8 @@ public class GetPortfolioSummaryUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            "A projeção futura do IPCA exige os 12 meses de 2025-10 a 2026-09; há 11, falta 2025-10.",
+            "Não foi possível calcular o investimento \"Título Teste\". "
+            + "Para estimar a inflação (IPCA) que ainda não saiu, precisamos dos últimos 12 meses, e falta a de outubro de 2025.",
             response.Message);
     }
 
@@ -1063,7 +1075,8 @@ public class GetPortfolioSummaryUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            "A projeção futura do IPCA exige os 12 meses de 2025-10 a 2026-09; há 11, falta 2026-02.",
+            "Não foi possível calcular o investimento \"Título Teste\". "
+            + "Para estimar a inflação (IPCA) que ainda não saiu, precisamos dos últimos 12 meses, e falta a de fevereiro de 2026.",
             response.Message);
     }
 
@@ -1107,9 +1120,13 @@ public class GetPortfolioSummaryUseCaseTests
         // Assert
         Assert.Equal(400, response.StatusCode);
         Assert.Equal(
-            $"Posição {position.Id} (título 'Título Teste'): Cotação de CDI ausente para 2026-11-23. "
-            + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
+            "Não foi possível calcular o investimento \"Título Teste\". "
+            + "Não temos a cotação do CDI de 23/11/2026. Escolha uma data até esse dia.",
             response.Message);
+        Assert.Equal(
+            $"Depósito {position.Id}: Cotação de CDI ausente para 2026-11-23. "
+            + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.",
+            response.LogDetail);
     }
 
     [Fact]

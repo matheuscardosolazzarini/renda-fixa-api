@@ -176,7 +176,7 @@ public class DecimalMathTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("fora do intervalo representável", exception.Message);
+        Assert.Contains("grande demais para ser calculado", exception.Message);
     }
 
     [Theory]

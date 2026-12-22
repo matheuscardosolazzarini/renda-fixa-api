@@ -1,3 +1,4 @@
+using FixedIncome.Application.Common;
 using FixedIncome.Domain.Common;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.ValueObjects;
@@ -63,15 +64,16 @@ public class PositionProjector
                     var projection = position.Project(asset, date, market);
                     items.Add(new ProjectedPosition(position, asset, projection, date));
                 }
-                // R-10: com várias posições, "Cotação de CDI ausente" sozinha não diz qual falhou,
-                // e a causa mais comum é a importação desligada ou ainda não executada. Outros
-                // erros de domínio seguem com a mensagem original.
-                catch (DomainException ex) when (ex.Message.StartsWith("Cotação de CDI ausente", StringComparison.Ordinal))
+                // R-10 e D-6: com várias posições, o erro sozinho não diz qual investimento falhou.
+                // O nome, digitado pela pessoa, vai só na mensagem; o id do depósito, só no log.
+                catch (DomainException ex)
                 {
+                    var detail = ex.IsMissingRate ? ImportHint.AppendTo(ex.Detail) : ex.Detail;
+
                     throw new DomainException(
-                        $"Posição {position.Id} (título '{asset.Name}'): {ex.Message} "
-                        + "A importação de cotações pode estar desligada (IndexRatesImport:Enabled) "
-                        + "ou ainda não ter rodado.");
+                        $"Não foi possível calcular o investimento \"{asset.Name}\". {ex.Message}",
+                        detail is null ? $"Depósito {position.Id}" : $"Depósito {position.Id}: {detail}",
+                        ex.Fields);
                 }
             }
         }

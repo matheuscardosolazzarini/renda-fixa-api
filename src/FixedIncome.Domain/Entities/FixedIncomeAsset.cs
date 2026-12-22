@@ -1,4 +1,3 @@
-using System.Globalization;
 using FixedIncome.Domain.Common;
 using FixedIncome.Domain.Enums;
 
@@ -64,7 +63,8 @@ public class FixedIncomeAsset : BaseEntity
     {
         if (hasPositions && (issueDate != IssueDate || maturityDate != MaturityDate))
         {
-            throw new DomainException("Não é possível alterar IssueDate ou MaturityDate de um título com aportes.");
+            throw new DomainException("Este investimento tem depósitos, então a emissão e o vencimento não podem mudar.",
+                fields: [nameof(issueDate), nameof(maturityDate)]);
         }
 
         EnsureValid(name, issuer, IndexType, rate, issueDate, maturityDate);
@@ -86,42 +86,43 @@ public class FixedIncomeAsset : BaseEntity
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 120)
         {
-            throw new DomainException("Name deve ser não vazio e ter até 120 caracteres.");
+            throw new DomainException("Informe um nome com até 120 caracteres.", fields: [nameof(name)]);
         }
 
         if (string.IsNullOrWhiteSpace(issuer) || issuer.Length > 120)
         {
-            throw new DomainException("Issuer deve ser não vazio e ter até 120 caracteres.");
+            throw new DomainException("Informe um banco ou emissor com até 120 caracteres.", fields: [nameof(issuer)]);
         }
 
         if (rate <= 0)
         {
-            throw new DomainException("Rate deve ser maior que zero.");
+            throw new DomainException("A taxa precisa ser maior que zero.", fields: [nameof(rate)]);
         }
 
         var rateLimit = indexType switch
         {
-            IndexType.PreFixed => PreFixedRateLimit,
-            IndexType.Ipca => IpcaRateLimit,
-            IndexType.Cdi => CdiRateLimit,
-            // IndexType invÃ¡lido Ã© recusado pela API; o domÃ­nio nÃ£o inventa teto para ele.
-            _ => (decimal?)null
+            IndexType.PreFixed => (Limit: PreFixedRateLimit, Suffix: "% ao ano"),
+            IndexType.Ipca => (IpcaRateLimit, Suffix: "% ao ano acima da inflação (IPCA)"),
+            IndexType.Cdi => (CdiRateLimit, Suffix: "% do CDI"),
+            // IndexType inválido é recusado pela API; o domínio não inventa teto para ele.
+            _ => ((decimal Limit, string Suffix)?)null
         };
 
-        if (rateLimit.HasValue && rate > rateLimit.Value)
+        if (rateLimit is { } ceiling && rate > ceiling.Limit)
         {
             throw new DomainException(
-                $"Rate deve ser no máximo {rateLimit.Value.ToString("0", CultureInfo.InvariantCulture)} para títulos indexados a {indexType}.");
+                $"A taxa pode ser no máximo {PtBrText.Number(ceiling.Limit)}{ceiling.Suffix}.",
+                fields: [nameof(rate)]);
         }
 
         if (decimal.Round(rate, RateDecimalPlaces) != rate)
         {
-            throw new DomainException($"Rate deve ter no máximo {RateDecimalPlaces} casas decimais.");
+            throw new DomainException($"A taxa pode ter no máximo {RateDecimalPlaces} casas decimais.", fields: [nameof(rate)]);
         }
 
         if (maturityDate <= issueDate)
         {
-            throw new DomainException("MaturityDate deve ser posterior a IssueDate.");
+            throw new DomainException("O vencimento precisa ser depois da emissão.", fields: [nameof(maturityDate)]);
         }
     }
 

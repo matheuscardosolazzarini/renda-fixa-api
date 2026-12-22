@@ -130,7 +130,7 @@ public class PositionIpcaProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("2026-05", exception.Message);
+        Assert.Contains("maio de 2026", exception.Message);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class PositionIpcaProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("2026-04", exception.Message);
+        Assert.Contains("abril de 2026", exception.Message);
     }
 
     [Fact]

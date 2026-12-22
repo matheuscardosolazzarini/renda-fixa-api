@@ -56,7 +56,7 @@ public class UpdateAssetUseCaseTests
     public async Task Alteracao_concorrente_retorna_409_com_mensagem_exata()
     {
         // Arrange
-        const string message = "O título foi alterado por outra requisição. Consulte-o de novo e repita a operação.";
+        const string message = "Este investimento mudou enquanto você fazia a alteração. Abra-o de novo e repita.";
         var asset = CriarTitulo();
         var assetRepository = new FixedIncomeAssetRepositoryStub(asset) { ConcurrencyConflict = true };
         var useCase = new UpdateAssetUseCase(assetRepository, new PositionRepositoryStub(Enumerable.Empty<Position>()));
@@ -166,7 +166,7 @@ public class UpdateAssetUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", response.Message);
+        Assert.Equal("A taxa pode ser no máximo 100% ao ano.", response.Message);
         Assert.Null(assetRepository.AssetAtualizado);
     }
 
@@ -186,7 +186,7 @@ public class UpdateAssetUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Rate deve ter no máximo 6 casas decimais.", response.Message);
+        Assert.Equal("A taxa pode ter no máximo 6 casas decimais.", response.Message);
         Assert.Null(assetRepository.AssetAtualizado);
     }
 

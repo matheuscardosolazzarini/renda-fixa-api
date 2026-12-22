@@ -417,8 +417,7 @@ public class IndexMonthlyVariationCdiTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "O período de 2026-11-17 a 2026-11-17 está vazio: no CDI a data final não entra no "
-            + "acumulado, então to precisa ser posterior a from.",
+            "No CDI, a data final precisa ser depois da data inicial.",
             exception.Message);
     }
 
@@ -433,7 +432,7 @@ public class IndexMonthlyVariationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.StartsWith("O período de 2026-11-17 a 2026-11-17 está vazio", exception.Message);
+        Assert.Equal("No CDI, a data final precisa ser depois da data inicial.", exception.Message);
     }
 
     [Fact]
@@ -447,7 +446,7 @@ public class IndexMonthlyVariationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("A data inicial não pode ser posterior à data final.", exception.Message);
+        Assert.Equal("A data inicial não pode ser depois da data final.", exception.Message);
     }
 
     [Fact]
@@ -462,7 +461,7 @@ public class IndexMonthlyVariationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de CDI ausente para 2026-09-15.", exception.Message);
+        Assert.Equal("Não temos a cotação do CDI de 15/09/2026. Escolha outro período.", exception.Message);
     }
 
     [Fact]
@@ -477,7 +476,7 @@ public class IndexMonthlyVariationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Cotação de CDI ausente para 2026-09-01.", exception.Message);
+        Assert.Equal("Não temos a cotação do CDI de 01/09/2026. Escolha outro período.", exception.Message);
     }
 
     [Fact]
@@ -491,7 +490,7 @@ public class IndexMonthlyVariationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("fora do período coberto pelo calendário", exception.Message);
+        Assert.Contains("Só temos o CDI a partir de janeiro de 2020.", exception.Message);
     }
 
     [Fact]
@@ -505,7 +504,7 @@ public class IndexMonthlyVariationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("120 meses", exception.Message);
+        Assert.Contains("10 anos", exception.Message);
     }
 
     [Fact]
@@ -528,6 +527,6 @@ public class IndexMonthlyVariationCdiTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("O fator de crescimento está fora do intervalo representável.", exception.Message);
+        Assert.Equal("O resultado é grande demais para ser calculado.", exception.Message);
     }
 }

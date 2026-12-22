@@ -27,7 +27,7 @@ public class GetIndexMonthlyVariationUseCase : IGetIndexMonthlyVariationUseCase
         // Só CDI e IPCA têm cotação; o pré-fixado não tem série.
         if (indexType is not (IndexType.Cdi or IndexType.Ipca))
         {
-            return ApiResponse<IndexMonthlyVariationResponse>.BadRequest("Só há cotação para CDI e IPCA.");
+            return UnsupportedIndexType.Response<IndexMonthlyVariationResponse>();
         }
 
         try
@@ -52,7 +52,7 @@ public class GetIndexMonthlyVariationUseCase : IGetIndexMonthlyVariationUseCase
         }
         catch (DomainException ex)
         {
-            return ApiResponse<IndexMonthlyVariationResponse>.BadRequest(ex.Message);
+            return ApiResponse<IndexMonthlyVariationResponse>.BadRequest(ex);
         }
     }
 }

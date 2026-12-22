@@ -1,4 +1,3 @@
-using System.Globalization;
 using FixedIncome.Domain.Common;
 using FixedIncome.Domain.Enums;
 using FixedIncome.Domain.ValueObjects;
@@ -19,30 +18,33 @@ public class Position : BaseEntity
     {
         if (asset is null)
         {
-            throw new DomainException("Asset é obrigatório.");
+            throw new DomainException("O investimento é obrigatório.");
         }
 
         if (investedAmount <= 0)
         {
-            throw new DomainException("InvestedAmount deve ser maior que zero.");
+            throw new DomainException("O valor do depósito precisa ser maior que zero.", fields: [nameof(investedAmount)]);
         }
 
         if (investedAmount >= InvestedAmountLimit)
         {
-            // Stryker disable once String : InvestedAmountLimit tem escala 0 (10_000_000_000_000_000m), então ToString("0") e ToString("") (formato geral) produzem o mesmo texto
             throw new DomainException(
-                $"InvestedAmount deve ser menor que {InvestedAmountLimit.ToString("0", CultureInfo.InvariantCulture)}.");
+                $"O valor do depósito precisa ser menor que R$ {PtBrText.Number(InvestedAmountLimit)}.",
+                fields: [nameof(investedAmount)]);
         }
 
         if (decimal.Round(investedAmount, InvestedAmountDecimalPlaces) != investedAmount)
         {
             throw new DomainException(
-                $"InvestedAmount deve ter no máximo {InvestedAmountDecimalPlaces} casas decimais.");
+                $"O valor do depósito pode ter no máximo {InvestedAmountDecimalPlaces} casas decimais.",
+                fields: [nameof(investedAmount)]);
         }
 
         if (applicationDate < asset.IssueDate || applicationDate > asset.MaturityDate)
         {
-            throw new DomainException("ApplicationDate deve estar entre a emissão e o vencimento do título.");
+            throw new DomainException($"A data do depósito precisa estar entre a emissão ({PtBrText.Date(asset.IssueDate)}) e o vencimento "
+                + $"({PtBrText.Date(asset.MaturityDate)}) do investimento.",
+                fields: [nameof(applicationDate)]);
         }
 
         AssetId = asset.Id;
@@ -66,7 +68,10 @@ public class Position : BaseEntity
 
         if (referenceDate < ApplicationDate)
         {
-            throw new DomainException("A data de referência não pode ser anterior à data de aporte.");
+            throw new DomainException(
+                $"A data escolhida é anterior ao depósito, feito em {PtBrText.Date(ApplicationDate)}. "
+                + "Escolha uma data a partir desse dia.",
+                fields: [nameof(referenceDate)]);
         }
 
         // RN-02: a data de referência é limitada ao vencimento do título.
@@ -75,7 +80,17 @@ public class Position : BaseEntity
 
         // Dias corridos são a base de IR e IOF; dias úteis (RN-08) são a base da rentabilidade.
         var elapsedDays = calculationDate.DayNumber - ApplicationDate.DayNumber;
-        var businessDays = market.Calendar.BusinessDaysBetween(ApplicationDate, calculationDate);
+        IReadOnlyList<DateOnly> businessDays;
+
+        try
+        {
+            businessDays = market.Calendar.BusinessDaysBetween(ApplicationDate, calculationDate);
+        }
+        catch (DomainException ex)
+        {
+            // D-10: o calendário não sabe que a data veio da data de referência.
+            throw new DomainException(ex.Message, ex.Detail, [nameof(referenceDate)]);
+        }
 
         var isEstimated = false;
         var isProjected = false;
@@ -94,8 +109,10 @@ public class Position : BaseEntity
             {
                 IndexType.PreFixed => PreFixedFactor(asset.Rate, businessDays.Count),
                 IndexType.Cdi => CdiFactor(asset.Rate, businessDays, market, out isProjected),
-                IndexType.Ipca => IpcaFactor(asset.Rate, businessDays, market, out isEstimated, out isProjected),
-                _ => throw new DomainException($"IndexType não suportado: {asset.IndexType}.")
+                IndexType.Ipca => IpcaFactor(
+                    asset.Rate, ApplicationDate, businessDays, market, out isEstimated, out isProjected),
+                _ => throw new DomainException(
+                    "Não sabemos calcular este tipo de rendimento.", $"IndexType não suportado: {asset.IndexType}.")
             };
 
             // Ordem de arredondamento (achado B1): cada valor sai do anterior já arredondado, para
@@ -124,7 +141,7 @@ public class Position : BaseEntity
         }
         catch (OverflowException)
         {
-            throw new DomainException(DecimalMath.OverflowMessage);
+            throw DecimalMath.Overflow();
         }
 
         // RN-16: a próxima faixa de IR vale a partir de aporte + FromDay (dias corridos, AddDays: 721
@@ -199,7 +216,13 @@ public class Position : BaseEntity
 
             if (last is null || day < last.Value.Date || CdiIsOverdue(day, market))
             {
-                throw new DomainException($"Cotação de CDI ausente para {day:yyyy-MM-dd}.");
+                // O fim é exclusivo: o próprio dia que falta ainda serve como data de referência.
+                throw new DomainException(
+                    $"Não temos a cotação do CDI de {PtBrText.Date(day)}. Escolha uma data até esse dia.",
+                    $"Cotação de CDI ausente para {day:yyyy-MM-dd}.")
+                {
+                    IsMissingRate = true
+                };
             }
 
             rates.Add(last.Value.Value);
@@ -223,7 +246,7 @@ public class Position : BaseEntity
     // variação se já encerrou (isEstimated) e projetado com a média geométrica se é o mês de hoje ou
     // um seguinte (isProjected), porque o IPCA do mês só sai no mês seguinte (D-3).
     private static decimal IpcaFactor(
-        decimal realRate, IReadOnlyList<DateOnly> businessDays, MarketData market,
+        decimal realRate, DateOnly applicationDate, IReadOnlyList<DateOnly> businessDays, MarketData market,
         out bool isEstimated, out bool isProjected)
     {
         isEstimated = false;
@@ -238,15 +261,23 @@ public class Position : BaseEntity
 
             if (ipca is null)
             {
-                var lastPublished = market.LastPublishedIpca
-                    ?? throw new DomainException("Não há cotação de IPCA publicada para estimar a projeção.");
+                var lastPublished = market.LastPublishedIpca ?? throw MarketData.MissingIpca();
 
                 // Mês anterior ao último publicado e sem cotação é buraco na série importada, não
                 // variação ainda não divulgada: estimar esconderia a falha (como a RN-09 faz com o CDI).
                 // Stryker disable once Equality : o mês do último IPCA publicado tem cotação, então GetIpca nunca devolve nulo para ele e month.Key == lastPublished.Month não chega a esta comparação
                 if (month.Key < lastPublished.Month)
                 {
-                    throw new DomainException($"Cotação de IPCA ausente para {month.Key:yyyy-MM}.");
+                    // O dia 1 do mês que falta ainda serve, mas a data não pode ser anterior ao depósito.
+                    var limit = month.Key > applicationDate ? month.Key : applicationDate;
+
+                    throw new DomainException(
+                        $"Não temos a inflação (IPCA) de {PtBrText.Month(month.Key)}. "
+                        + $"Escolha uma data até {PtBrText.Date(limit)}.",
+                        $"Cotação de IPCA ausente para {month.Key:yyyy-MM}.")
+                    {
+                        IsMissingRate = true
+                    };
                 }
 
                 if (month.Key >= firstOfCurrentMonth)
@@ -255,7 +286,7 @@ public class Position : BaseEntity
                     {
                         projectedVariation = market.TryGetProjectedIpca(out var variation, out var failure)
                             ? variation
-                            : throw new DomainException(failure);
+                            : throw failure;
                     }
 
                     ipca = projectedVariation;

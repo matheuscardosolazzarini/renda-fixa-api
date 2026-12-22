@@ -50,7 +50,7 @@ public class DeleteAssetUseCaseTests
     public async Task Remocao_concorrente_retorna_409_com_mensagem_exata()
     {
         // Arrange
-        const string message = "O título foi alterado por outra requisição. Consulte-o de novo e repita a operação.";
+        const string message = "Este investimento mudou enquanto você fazia a alteração. Abra-o de novo e repita.";
         var asset = CriarTitulo();
         var assetRepository = new FixedIncomeAssetRepositoryStub(asset) { ConcurrencyConflict = true };
         var useCase = new DeleteAssetUseCase(assetRepository, new PositionRepositoryStub(Enumerable.Empty<Position>()));

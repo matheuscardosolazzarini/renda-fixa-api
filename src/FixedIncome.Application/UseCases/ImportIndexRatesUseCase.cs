@@ -16,9 +16,6 @@ public interface IImportIndexRatesUseCase
 
 public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
 {
-    // Início da série na primeira execução, quando ainda não há nenhuma cotação importada.
-    private static readonly DateOnly FirstImportDate = new(2020, 1, 1);
-
     private readonly IIndexRateProvider _provider;
     private readonly IIndexRateRepository _indexRateRepository;
     private readonly IHolidayRepository _holidayRepository;
@@ -89,7 +86,7 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
     {
         var last = await _indexRateRepository.GetLastReferenceDateAsync(IndexType.Cdi);
         var calendar = new BusinessDayCalendar(await _holidayRepository.GetAllAsync());
-        var from = last is null ? FirstImportDate : calendar.NextBusinessDay(last.Value);
+        var from = last is null ? IndexRate.SeriesStart : calendar.NextBusinessDay(last.Value);
 
         if (from > today)
         {
@@ -129,7 +126,7 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
 
         // O IPCA mensal é datado no dia 1 do mês de referência. A busca incremental parte do dia 1 do
         // mês seguinte ao último publicado; "o dia seguinte" cairia no dia 2 e perderia o mês.
-        var from = last?.AddMonths(1) ?? FirstImportDate;
+        var from = last?.AddMonths(1) ?? IndexRate.SeriesStart;
 
         if (from > today)
         {

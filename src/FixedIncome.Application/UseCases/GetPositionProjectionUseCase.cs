@@ -36,7 +36,8 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
 
         if (position is null)
         {
-            return ApiResponse<PositionProjectionResponse>.NotFound($"Posição com id {positionId} não encontrada.");
+            return ApiResponse<PositionProjectionResponse>.NotFound(
+                "Não encontramos este depósito.", $"Posição com id {positionId} não encontrada.");
         }
 
         var asset = await _assetRepository.GetByIdAsync(position.AssetId);
@@ -44,6 +45,7 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
         if (asset is null)
         {
             return ApiResponse<PositionProjectionResponse>.NotFound(
+                "Não encontramos o investimento deste depósito.",
                 $"Título vinculado à posição {positionId} não encontrado.");
         }
 
@@ -71,9 +73,12 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
                         : "a data de hoje em Brasília, pois não há cotação de CDI importada";
 
                     return ApiResponse<PositionProjectionResponse>.BadRequest(
+                        $"Este depósito começa em {PtBrText.Date(position.ApplicationDate)}. "
+                        + "Escolha uma data a partir desse dia.",
                         $"A data de referência padrão ({date:yyyy-MM-dd}, {origin}) "
                         + $"é anterior à data de aporte ({position.ApplicationDate:yyyy-MM-dd}). "
-                        + "Informe referenceDate.");
+                        + "Informe referenceDate.",
+                        ["referenceDate"]);
                 }
             }
 
@@ -86,14 +91,14 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
             return ApiResponse<PositionProjectionResponse>.Ok(response);
         }
         // R-10: a causa mais comum de CDI ausente é a importação desligada ou ainda não executada.
-        catch (DomainException ex) when (ex.Message.StartsWith("Cotação de CDI ausente", StringComparison.Ordinal))
+        catch (DomainException ex) when (ex.IsMissingRate)
         {
             return ApiResponse<PositionProjectionResponse>.BadRequest(
-                $"{ex.Message} A importação de cotações pode estar desligada (IndexRatesImport:Enabled) ou ainda não ter rodado.");
+                ex.Message, ImportHint.AppendTo(ex.Detail), ex.Fields);
         }
         catch (DomainException ex)
         {
-            return ApiResponse<PositionProjectionResponse>.BadRequest(ex.Message);
+            return ApiResponse<PositionProjectionResponse>.BadRequest(ex);
         }
     }
 

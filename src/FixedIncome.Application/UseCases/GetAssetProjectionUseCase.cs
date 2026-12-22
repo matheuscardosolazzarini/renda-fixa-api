@@ -37,7 +37,7 @@ public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
 
         if (asset is null)
         {
-            return ApiResponse<AssetProjectionResponse>.NotFound($"Título com id {id} não encontrado.");
+            return AssetNotFound.Response<AssetProjectionResponse>(id);
         }
 
         var positions = await _positionRepository.GetByAssetIdAsync(id);
@@ -54,7 +54,7 @@ public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
         }
         catch (DomainException ex)
         {
-            return ApiResponse<AssetProjectionResponse>.BadRequest(ex.Message);
+            return ApiResponse<AssetProjectionResponse>.BadRequest(ex);
         }
 
         // Mesmos totais do resumo (RN-07), somados dos itens já arredondados; o ByAssetType e o ByAsset

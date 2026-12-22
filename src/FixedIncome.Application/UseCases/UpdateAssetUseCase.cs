@@ -27,7 +27,7 @@ public class UpdateAssetUseCase : IUpdateAssetUseCase
 
         if (asset is null)
         {
-            return ApiResponse<AssetResponse>.NotFound($"Título com id {id} não encontrado.");
+            return AssetNotFound.Response<AssetResponse>(id);
         }
 
         try
@@ -49,7 +49,7 @@ public class UpdateAssetUseCase : IUpdateAssetUseCase
         }
         catch (DomainException ex)
         {
-            return ApiResponse<AssetResponse>.BadRequest(ex.Message);
+            return ApiResponse<AssetResponse>.BadRequest(ex);
         }
         catch (ConcurrencyConflictException ex)
         {

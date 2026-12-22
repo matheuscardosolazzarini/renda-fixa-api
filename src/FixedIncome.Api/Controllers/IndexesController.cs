@@ -37,8 +37,7 @@ public class IndexesController : ControllerBase
     {
         if (IsNotInformedByName(indexType))
         {
-            var invalid = ApiResponse<IEnumerable<IndexRateResponse>>.BadRequest(
-                "O valor do campo 'indexType' é inválido.");
+            var invalid = UnsupportedIndexType.Response<IEnumerable<IndexRateResponse>>();
             return StatusCode(invalid.StatusCode, invalid);
         }
 
@@ -56,8 +55,7 @@ public class IndexesController : ControllerBase
     {
         if (IsNotInformedByName(indexType))
         {
-            var invalid = ApiResponse<IndexAccumulationResponse>.BadRequest(
-                "O valor do campo 'indexType' é inválido.");
+            var invalid = UnsupportedIndexType.Response<IndexAccumulationResponse>();
             return StatusCode(invalid.StatusCode, invalid);
         }
 
@@ -75,8 +73,7 @@ public class IndexesController : ControllerBase
     {
         if (IsNotInformedByName(indexType))
         {
-            var invalid = ApiResponse<IndexMonthlyVariationResponse>.BadRequest(
-                "O valor do campo 'indexType' é inválido.");
+            var invalid = UnsupportedIndexType.Response<IndexMonthlyVariationResponse>();
             return StatusCode(invalid.StatusCode, invalid);
         }
 

@@ -17,7 +17,7 @@ namespace FixedIncome.Infrastructure.Tests.Repositories;
 public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBase(fixture)
 {
     private static readonly DateOnly ApplyDate = new(2025, 6, 1);
-    private const string ConflictMessage = "O título foi alterado por outra requisição. Consulte-o de novo e repita a operação.";
+    private const string ConflictMessage = "Este investimento mudou enquanto você fazia a alteração. Abra-o de novo e repita.";
 
     [Fact]
     public async Task Aporte_gravado_antes_faz_com_que_alteracao_concorrente_seja_recusada()

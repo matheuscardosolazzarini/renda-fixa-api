@@ -82,6 +82,36 @@ simultâneos no mesmo título, numa alteração simultânea a um aporte, em dois
 ou num `PUT` simultâneo a um `DELETE`. O front deve tratar o 409 repetindo a operação ou
 bloqueando o duplo clique.
 
+## Erros
+
+Toda resposta usa o mesmo envelope: `statusCode`, `success`, `message`, `data` e `fields`. Em
+sucesso, `message` é `null` e `fields` é `[]`. Num erro de regra, `message` é o texto para a
+pessoa, e `fields` traz os campos do pedido que causaram o erro. Exemplo da RN-06 (alterar as
+datas de um título com aportes):
+
+```json
+{
+  "statusCode": 400,
+  "success": false,
+  "message": "Este investimento tem depósitos, então a emissão e o vencimento não podem mudar.",
+  "data": null,
+  "fields": ["issueDate", "maturityDate"]
+}
+```
+
+- `message` pode ser mostrada como está a uma pessoa leiga: em português, com datas em
+  `dd/mm/aaaa` e sem nome de campo técnico, GUID ou chave de configuração. O detalhe técnico (id,
+  data em ISO, chave de configuração) não sai na resposta: vai para o log da API.
+- `fields` traz os nomes que os campos têm no JSON (`rate`, `issueDate`). É uma lista porque um
+  erro pode valer para mais de um campo. Quem exibe o erro decide onde mostrá-lo pelo `fields`,
+  nunca pelo texto da `message`, que pode mudar.
+- A lista vem vazia, nunca `null`, em sucesso e em erro sem campo, como o 404 de um recurso
+  pedido pela rota, 409, 429 e corpo ausente ou malformado. O 404 do `POST /api/positions` para um
+  investimento que não existe traz `["assetId"]`.
+- O 415 quer dizer que o corpo não foi enviado como `application/json`. Essa dica saiu da
+  mensagem, que só diz que o formato não foi reconhecido: envie o cabeçalho `Content-Type` como
+  `application/json`.
+
 ## Indexadores e cotações
 
 As cotações vêm da API SGS do Banco Central: a série 12 (CDI, em % ao dia) e a série 433
@@ -92,6 +122,13 @@ recuperar falhas temporárias do provedor sem intervenção manual.
 A importação é controlada por `IndexRatesImport:Enabled` no `appsettings.json` (em variável de
 ambiente, `IndexRatesImport__Enabled`). Ela fica
 ligada por padrão; nos testes da API fica desligada, para nenhum teste depender da internet.
+
+O endereço da API SGS vem de `Sgs:BaseUrl` (variável `Sgs__BaseUrl`), com `https://api.bcb.gov.br/`
+como padrão. Ele existe para o ponta a ponta do front, que aponta para um servidor falso com
+respostas gravadas, já que a indisponibilidade do Banco Central derrubaria o CI dele. O valor
+precisa ser uma URL absoluta `http` ou `https`. Vazio ou inválido impede a API de subir (exit
+code 1), mesmo com a importação desligada. A mensagem de erro não repete o valor, que pode
+ter credencial.
 
 ### Dias úteis
 
@@ -170,7 +207,8 @@ Resposta, com status 200:
   "data": [
     { "indexType": "Cdi", "referenceDate": "2026-09-14", "value": 0.051660 },
     { "indexType": "Cdi", "referenceDate": "2026-09-15", "value": 0.051660 }
-  ]
+  ],
+  "fields": []
 }
 ```
 
@@ -211,7 +249,8 @@ GET /api/positions/{id}/projection?referenceDate=2025-04-22
     "referenceDate": "2025-04-22",
     "applicationDate": "2025-04-01",
     "isProjected": false
-  }
+  },
+  "fields": []
 }
 ```
 
@@ -259,7 +298,8 @@ GET /api/portfolio/summary
       }
     ],
     "isProjected": false
-  }
+  },
+  "fields": []
 }
 ```
 
@@ -298,7 +338,8 @@ GET /api/assets/{id}/projection?referenceDate=2025-04-22
     "positionCount": 2,
     "referenceDate": "2025-04-22",
     "positions": [ { "positionId": "…", "…": "…", "isProjected": false } ]
-  }
+  },
+  "fields": []
 }
 ```
 
@@ -392,7 +433,8 @@ GET /api/indexes/Cdi/accumulated?from=2026-09-01&to=2026-10-01
     "to": "2026-10-01",
     "effectiveTo": "2026-10-01",
     "accumulatedPercentage": 1.081673
-  }
+  },
+  "fields": []
 }
 ```
 
@@ -461,7 +503,8 @@ GET /api/indexes/Cdi/monthly?from=2026-09-16&to=2027-01-20
         "isPartial": true
       }
     ]
-  }
+  },
+  "fields": []
 }
 ```
 
@@ -502,18 +545,18 @@ A regra mudou o resultado de duas situações:
 - **IPCA+ no mês de hoje.** O mês de hoje, sem variação publicada, passa a ser projetado, em vez
   de estimado com a última variação. O valor muda. Na consulta sem data e no resumo, um IPCA+ com
   dia útil no mês de hoje sai projetado. Com menos de 12 meses de IPCA no banco, a projeção de
-  um IPCA+ que tenha dia útil no mês de hoje ou depois responde 400, dizendo quantos meses
-  existem e qual falta. O resumo sem data também responde 400 quando a carteira tem um IPCA+
-  assim. Antes respondia 200. Referência no primeiro dia útil do mês de hoje não tem dia desse
-  mês no intervalo e não muda.
+  um IPCA+ que tenha dia útil no mês de hoje ou depois responde 400, dizendo qual mês falta. O
+  resumo sem data também responde 400 quando a carteira tem um IPCA+ assim. Antes respondia 200.
+  Referência no primeiro dia útil do mês de hoje não tem dia desse mês no intervalo e não muda.
 - **CDI com data informada depois da última cotação.** A data passa a ser projetada quando
   nenhum dia útil sem cotação fica antes do dia útil anterior a hoje (Brasília). Isso vale com a
   última cotação de até dois dias úteis antes de hoje. Antes disso, a resposta continua 400.
 
 Com a importação parada há mais de um dia útil, ou se o SGS atrasar um dia inteiro a publicação,
-a data informada depois da última cotação responde 400, com a mensagem de que a importação pode
-estar desligada. A data padrão nunca projeta CDI, porque é o
-dia útil seguinte à última cotação.
+a data informada depois da última cotação responde 400. A mensagem cita o primeiro dia útil sem
+cotação do CDI, que pode ser anterior à data informada. A data padrão nunca projeta CDI, porque é o
+dia útil seguinte à última cotação. A chave `IndexRatesImport:Enabled` e a data em ISO vão para o
+log da API, não para a resposta.
 
 ## Arquitetura
 
@@ -1152,7 +1195,7 @@ Os scripts `.sh` de `infra/aws/` são sempre chamados com `bash` e não dependem
 dotnet test
 ```
 
-1135 testes, executados a cada push pelo GitHub Actions.
+1394 testes, executados a cada push pelo GitHub Actions.
 
 **Docker precisa estar em execução.** Os testes de repositório (`FixedIncome.Infrastructure.Tests`)
 e de ponta a ponta (`FixedIncome.Api.Tests`) rodam contra um PostgreSQL 16 real, subido pelo
@@ -1171,10 +1214,10 @@ dotnet test tests/FixedIncome.Architecture.Tests
 
 | Camada | Testes | Linha | Branch |
 |---|---|---|---|
-| Domain | 505 | 97,5% | 100% |
-| Application | 196 | 95,0% | 99,0% |
-| Infrastructure | 173 | 99,7% | 98,4% |
-| Api | 93 | 96,7% | 91,7% |
+| Domain | 665 | 98,3% | 100% |
+| Application | 222 | 95,5% | 98,2% |
+| Infrastructure | 180 | 99,1% | 98,5% |
+| Api | 319 | 99,4% | 95,6% |
 | Architecture | 8 | sem cobertura | sem cobertura |
 
 O projeto `FixedIncome.Architecture.Tests` só verifica dependências entre camadas e não tem código de

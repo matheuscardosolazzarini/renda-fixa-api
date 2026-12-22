@@ -2,6 +2,7 @@ using FixedIncome.Application.Common;
 using FixedIncome.Application.DTOs;
 using FixedIncome.Application.Repositories;
 using FixedIncome.Domain.Enums;
+using FixedIncome.Domain.ValueObjects;
 
 namespace FixedIncome.Application.UseCases;
 
@@ -25,13 +26,13 @@ public class GetIndexRatesUseCase : IGetIndexRatesUseCase
         // Só CDI e IPCA têm cotação; o pré-fixado não tem série.
         if (indexType is not (IndexType.Cdi or IndexType.Ipca))
         {
-            return ApiResponse<IEnumerable<IndexRateResponse>>.BadRequest("Só há cotação para CDI e IPCA.");
+            return UnsupportedIndexType.Response<IEnumerable<IndexRateResponse>>();
         }
 
         if (from > to)
         {
             return ApiResponse<IEnumerable<IndexRateResponse>>.BadRequest(
-                "A data inicial não pode ser posterior à data final.");
+                IndexAccumulation.InvertedPeriodMessage, fields: ["from", "to"]);
         }
 
         var rates = await _repository.GetByIndexTypeAndPeriodAsync(indexType, from, to);

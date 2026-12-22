@@ -27,14 +27,14 @@ public class GetIndexAccumulationUseCase : IGetIndexAccumulationUseCase
         // Só CDI e IPCA têm cotação; o pré-fixado não tem série.
         if (indexType is not (IndexType.Cdi or IndexType.Ipca))
         {
-            return ApiResponse<IndexAccumulationResponse>.BadRequest("Só há cotação para CDI e IPCA.");
+            return UnsupportedIndexType.Response<IndexAccumulationResponse>();
         }
 
         // O domínio valida de novo; a checagem aqui evita carregar o mercado à toa.
         if (from > to)
         {
             return ApiResponse<IndexAccumulationResponse>.BadRequest(
-                "A data inicial não pode ser posterior à data final.");
+                IndexAccumulation.InvertedPeriodMessage, fields: ["from", "to"]);
         }
 
         try
@@ -52,7 +52,7 @@ public class GetIndexAccumulationUseCase : IGetIndexAccumulationUseCase
         }
         catch (DomainException ex)
         {
-            return ApiResponse<IndexAccumulationResponse>.BadRequest(ex.Message);
+            return ApiResponse<IndexAccumulationResponse>.BadRequest(ex);
         }
     }
 }

@@ -3,6 +3,7 @@ using FixedIncome.Infrastructure.Context;
 using FixedIncome.Tests.Shared;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,7 +16,11 @@ public abstract class ApiTestBase : IDisposable
     private readonly WebApplicationFactory<Program> _factory;
     protected HttpClient Client { get; }
     protected IServiceProvider Services => _factory.Services;
-    protected HttpClient CreateClient() => _factory.CreateClient();
+
+    // Os mesmos handlers do CreateClient() do WebApplicationFactory, mais o verificador das
+    // mensagens de 4xx (F16): qualquer teste que receba uma mensagem técnica falha.
+    protected HttpClient CreateClient() => _factory.CreateDefaultClient(
+        new RedirectHandler(), new CookieContainerHandler(), new ErrorMessageRulesHandler());
 
     protected ApiTestBase(PostgreSqlFixture postgres)
     {
@@ -57,7 +62,7 @@ public abstract class ApiTestBase : IDisposable
                 });
             });
 
-            Client = _factory.CreateClient();
+            Client = CreateClient();
         }
         catch
         {

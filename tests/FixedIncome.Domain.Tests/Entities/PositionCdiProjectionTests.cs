@@ -87,7 +87,7 @@ public class PositionCdiProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("2026-09-17", exception.Message);
+        Assert.Contains("17/09/2026", exception.Message);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class PositionCdiProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("2026-09-14", exception.Message);
+        Assert.Contains("14/09/2026", exception.Message);
     }
 
     [Fact]

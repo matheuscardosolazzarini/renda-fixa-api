@@ -133,7 +133,7 @@ public class PositionIpcaFutureProjectionTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "A projeção futura do IPCA exige os 12 meses de 2025-10 a 2026-09; há 11, falta 2025-10.",
+            "Para estimar a inflação (IPCA) que ainda não saiu, precisamos dos últimos 12 meses, e falta a de outubro de 2025.",
             exception.Message);
     }
 
@@ -153,7 +153,7 @@ public class PositionIpcaFutureProjectionTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "A projeção futura do IPCA exige os 12 meses de 2025-10 a 2026-09; há 11, falta 2026-01.",
+            "Para estimar a inflação (IPCA) que ainda não saiu, precisamos dos últimos 12 meses, e falta a de janeiro de 2026.",
             exception.Message);
     }
 
@@ -207,7 +207,7 @@ public class PositionIpcaFutureProjectionTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("Não há cotação de IPCA publicada para estimar a projeção.", exception.Message);
+        Assert.Equal("Ainda não temos a inflação (IPCA). Tente de novo mais tarde.", exception.Message);
     }
 
     // 12/2025 a 11/2026: os 11 primeiros são os reais (12/2025 a 09/2026 mais 10/2026 = 0,14) e

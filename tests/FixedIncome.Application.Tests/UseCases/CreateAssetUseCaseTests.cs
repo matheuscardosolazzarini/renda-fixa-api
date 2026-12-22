@@ -133,7 +133,7 @@ public class CreateAssetUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Rate deve ser no máximo 100 para títulos indexados a PreFixed.", response.Message);
+        Assert.Equal("A taxa pode ser no máximo 100% ao ano.", response.Message);
         Assert.Null(repository.AssetAdicionado);
     }
 
@@ -151,7 +151,7 @@ public class CreateAssetUseCaseTests
 
         // Assert
         Assert.Equal(400, response.StatusCode);
-        Assert.Equal("Rate deve ter no máximo 6 casas decimais.", response.Message);
+        Assert.Equal("A taxa pode ter no máximo 6 casas decimais.", response.Message);
         Assert.Null(repository.AssetAdicionado);
     }
 

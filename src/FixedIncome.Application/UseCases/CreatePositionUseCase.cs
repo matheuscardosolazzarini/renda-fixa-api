@@ -34,7 +34,7 @@ public class CreatePositionUseCase : ICreatePositionUseCase
 
         if (asset is null)
         {
-            return ApiResponse<PositionResponse>.NotFound($"Título com id {request.AssetId} não encontrado.");
+            return AssetNotFound.Response<PositionResponse>(request.AssetId, "assetId");
         }
 
         try
@@ -44,7 +44,7 @@ public class CreatePositionUseCase : ICreatePositionUseCase
             // B-02 (RN-08): aporte que o calendário não cobre nunca poderia ser projetado e
             // derrubaria o consolidado depois; é rejeitado já no registro.
             var calendar = new BusinessDayCalendar(await _holidayRepository.GetAllAsync());
-            calendar.EnsureCovers(request.ApplicationDate, "Data de aporte");
+            calendar.EnsureCovers(request.ApplicationDate, "applicationDate");
 
             await _positionRepository.AddAsync(position, asset);
 
@@ -56,7 +56,7 @@ public class CreatePositionUseCase : ICreatePositionUseCase
         }
         catch (DomainException ex)
         {
-            return ApiResponse<PositionResponse>.BadRequest(ex.Message);
+            return ApiResponse<PositionResponse>.BadRequest(ex);
         }
     }
 }

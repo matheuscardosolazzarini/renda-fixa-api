@@ -199,7 +199,7 @@ public class MarketDataLoaderTests
         Assert.NotNull(market.GetIpca(new DateOnly(2026, 1, 1)));
         Assert.NotNull(market.GetIpca(new DateOnly(2026, 9, 1)));
         Assert.Equal(new DateOnly(2026, 9, 1), market.LastPublishedIpca!.Value.Month);
-        Assert.True(market.TryGetProjectedIpca(out _, out var failure), failure);
+        Assert.True(market.TryGetProjectedIpca(out _, out var failure), failure?.Message);
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public class MarketDataLoaderTests
         Assert.Equal(0.051660m, market.GetCdi(new DateOnly(2026, 9, 16)));
         Assert.Equal(0.30m, market.GetIpca(new DateOnly(2026, 3, 1)));
         Assert.Equal(0.30m, market.GetIpca(new DateOnly(2025, 10, 1)));
-        Assert.True(market.TryGetProjectedIpca(out _, out var failure), failure);
+        Assert.True(market.TryGetProjectedIpca(out _, out var failure), failure?.Message);
     }
 
     [Fact]

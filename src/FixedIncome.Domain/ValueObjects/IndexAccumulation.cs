@@ -1,4 +1,5 @@
 using FixedIncome.Domain.Common;
+using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
 
 namespace FixedIncome.Domain.ValueObjects;
@@ -19,6 +20,9 @@ public static class IndexAccumulation
     // cortadas na última cotação: protege o tamanho da consulta. to vai até from + 120 meses.
     public const int MaxMonths = 120;
 
+    // Os casos de uso recusam o período invertido antes de carregar o mercado, com o mesmo texto.
+    public const string InvertedPeriodMessage = "A data inicial não pode ser depois da data final.";
+
     // RN-13, CDI: produto de 1 + CDI/100 de cada dia útil de [from, effectiveTo), só com cotação
     // publicada, nunca estimativa nem projeção. effectiveTo é o menor entre to e o dia útil seguinte
     // à última cotação (o fim é exclusivo), calculado antes de percorrer o intervalo: to além da
@@ -35,20 +39,25 @@ public static class IndexAccumulation
             throw EmptyCdiPeriod(from, to);
         }
 
-        var last = market.LastCdi ?? throw NoPublishedRate("CDI", from, to);
+        var last = market.LastCdi ?? throw NoPublishedCdi(market.Calendar, from, to, hasAnyRate: false);
 
         var cutoff = market.Calendar.NextBusinessDay(last.Date);
         var effectiveTo = to < cutoff ? to : cutoff;
 
         // from a partir do fim efetivo não deixa dia útil no intervalo (e o calendário recusaria um
         // fim anterior ao início), então é período sem cotação como fim de semana.
+        if (from < effectiveTo)
+        {
+            EnsureCdiSeriesStarted(market.Calendar, from);
+        }
+
         var businessDays = from < effectiveTo
             ? market.Calendar.BusinessDaysBetween(from, effectiveTo)
             : Array.Empty<DateOnly>();
 
         if (businessDays.Count == 0)
         {
-            throw NoPublishedRate("CDI", from, to);
+            throw NoPublishedCdi(market.Calendar, from, to, hasAnyRate: true);
         }
 
         var rates = new List<decimal>(businessDays.Count);
@@ -56,7 +65,9 @@ public static class IndexAccumulation
         {
             // Todo dia útil antes do fim efetivo é anterior ou igual à última cotação: sem valor, é lacuna.
             rates.Add(market.GetCdi(day)
-                ?? throw new DomainException($"Cotação de CDI ausente para {day:yyyy-MM-dd}."));
+                ?? throw new DomainException(
+                    $"Não temos a cotação do CDI de {PtBrText.Date(day)}. Escolha outro período.",
+                    $"Cotação de CDI ausente para {day:yyyy-MM-dd}."));
         }
 
         return new IndexAccumulationResult(ToPercentage(CdiFactor(rates, 100m)), effectiveTo);
@@ -72,14 +83,14 @@ public static class IndexAccumulation
         ArgumentNullException.ThrowIfNull(market);
         EnsureOrdered(from, to);
 
-        var last = market.LastPublishedIpca ?? throw NoPublishedRate("IPCA", from, to);
+        var last = market.LastPublishedIpca ?? throw NoPublishedIpca(from, to, hasAnyRate: false);
 
         var fromMonth = FirstOfMonth(from);
         var toMonth = FirstOfMonth(to);
 
         if (fromMonth > last.Month)
         {
-            throw NoPublishedRate("IPCA", from, to);
+            throw NoPublishedIpca(from, to, hasAnyRate: true);
         }
 
         var effectiveMonth = toMonth < last.Month ? toMonth : last.Month;
@@ -91,7 +102,7 @@ public static class IndexAccumulation
             for (var month = fromMonth; month <= effectiveMonth; month = month.AddMonths(1))
             {
                 var variation = market.GetIpca(month)
-                    ?? throw new DomainException($"Cotação de IPCA ausente para {month:yyyy-MM}.");
+                    ?? throw MissingIpcaMonth(month);
 
                 product *= 1 + variation / 100;
             }
@@ -102,7 +113,7 @@ public static class IndexAccumulation
         }
         catch (OverflowException)
         {
-            throw new DomainException(DecimalMath.OverflowMessage);
+            throw DecimalMath.Overflow();
         }
     }
 
@@ -131,8 +142,11 @@ public static class IndexAccumulation
             if (to > limit)
             {
                 throw new DomainException(
+                    $"O período pode ter no máximo {MaxMonths / 12} anos. Começando em {PtBrText.Date(from)}, "
+                    + $"a data final vai até {PtBrText.Date(limit)}.",
                     $"O período não pode passar de {MaxMonths} meses: com início em {from:yyyy-MM-dd}, "
-                    + $"a data final vai até {limit:yyyy-MM-dd}.");
+                    + $"a data final vai até {limit:yyyy-MM-dd}.",
+                    [nameof(from), nameof(to)]);
             }
         }
     }
@@ -158,6 +172,8 @@ public static class IndexAccumulation
         {
             return EmptyMonthly();
         }
+
+        EnsureCdiSeriesStarted(market.Calendar, from);
 
         var months = new List<IndexMonthlyItem>();
         for (var month = FirstOfMonth(from); month < effectiveTo; month = month.AddMonths(1))
@@ -236,7 +252,7 @@ public static class IndexAccumulation
             }
             catch (OverflowException)
             {
-                throw new DomainException(DecimalMath.OverflowMessage);
+                throw DecimalMath.Overflow();
             }
         }
 
@@ -255,7 +271,7 @@ public static class IndexAccumulation
     {
         if (from > to)
         {
-            throw new DomainException("A data inicial não pode ser posterior à data final.");
+            throw new DomainException(InvertedPeriodMessage, fields: [nameof(from), nameof(to)]);
         }
     }
 
@@ -264,13 +280,88 @@ public static class IndexAccumulation
     private static DomainException EmptyCdiPeriod(DateOnly from, DateOnly to)
     {
         return new DomainException(
+            "No CDI, a data final precisa ser depois da data inicial.",
             $"O período de {from:yyyy-MM-dd} a {to:yyyy-MM-dd} está vazio: no CDI a data final não "
-            + "entra no acumulado, então to precisa ser posterior a from.");
+            + "entra no acumulado, então to precisa ser posterior a from.",
+            [nameof(from), nameof(to)]);
     }
 
-    private static DomainException NoPublishedRate(string index, DateOnly from, DateOnly to)
+    // O calendário recusaria a data: antes dele o motivo dito à pessoa é o início da série (D-5).
+    private static void EnsureCdiSeriesStarted(BusinessDayCalendar calendar, DateOnly from)
     {
-        return new DomainException(
-            $"Não há cotação de {index} publicada no período de {from:yyyy-MM-dd} a {to:yyyy-MM-dd}.");
+        if (from < calendar.CoverageStart)
+        {
+            throw CdiBeforeSeries(calendar, calendar.OutsideCoverageDetail(from));
+        }
     }
+
+    private static DomainException CdiBeforeSeries(BusinessDayCalendar calendar, string detail) =>
+        new($"Só temos o CDI a partir de {PtBrText.Month(calendar.CoverageStart)}.",
+            detail, ["from"]);
+
+    private static DomainException IpcaBeforeSeries(string detail) =>
+        new($"Só temos a inflação (IPCA) a partir de {PtBrText.Month(IndexRate.SeriesStart)}.",
+            detail, ["from"]);
+
+    private static DomainException MissingIpcaMonth(DateOnly month)
+    {
+        var detail = $"Cotação de IPCA ausente para {month:yyyy-MM}.";
+
+        return month < IndexRate.SeriesStart
+            ? IpcaBeforeSeries(detail)
+            : new DomainException(
+                $"Não temos a inflação (IPCA) de {PtBrText.Month(month)}. Escolha outro período.", detail);
+    }
+
+    // Sem nenhuma cotação do indexador no banco, o dado que falta não é causado pelo período (D-7),
+    // salvo quando o período começa antes da série.
+    private static DomainException NoPublishedCdi(
+        BusinessDayCalendar calendar, DateOnly from, DateOnly to, bool hasAnyRate)
+    {
+        var detail = NoPublishedRateDetail("CDI", from, to);
+
+        if (from < calendar.CoverageStart)
+        {
+            return CdiBeforeSeries(calendar, detail);
+        }
+
+        if (!hasAnyRate)
+        {
+            return new DomainException("Ainda não temos cotações do CDI. Tente de novo mais tarde.", detail);
+        }
+
+        // No CDI a data final não entra, então o período é citado até o último dia incluído.
+        var lastDay = to.AddDays(-1);
+        var period = lastDay == from
+            ? $"em {PtBrText.Date(from)}"
+            : $"entre {PtBrText.Date(from)} e {PtBrText.Date(lastDay)}";
+
+        return new DomainException(
+            $"Não há cotação do CDI {period}. Escolha outro período.", detail, ["from", "to"]);
+    }
+
+    private static DomainException NoPublishedIpca(DateOnly from, DateOnly to, bool hasAnyRate)
+    {
+        var detail = NoPublishedRateDetail("IPCA", from, to);
+
+        if (from < IndexRate.SeriesStart)
+        {
+            return IpcaBeforeSeries(detail);
+        }
+
+        if (!hasAnyRate)
+        {
+            return new DomainException("Ainda não temos a inflação (IPCA). Tente de novo mais tarde.", detail);
+        }
+
+        var period = FirstOfMonth(from) == FirstOfMonth(to)
+            ? $"de {PtBrText.Month(from)}"
+            : $"entre {PtBrText.Date(from)} e {PtBrText.Date(to)}";
+
+        return new DomainException(
+            $"Ainda não temos a inflação (IPCA) {period}. Escolha outro período.", detail, ["from", "to"]);
+    }
+
+    private static string NoPublishedRateDetail(string index, DateOnly from, DateOnly to) =>
+        $"Não há cotação de {index} publicada no período de {from:yyyy-MM-dd} a {to:yyyy-MM-dd}.";
 }

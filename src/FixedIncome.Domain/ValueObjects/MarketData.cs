@@ -43,6 +43,7 @@ public sealed class MarketData
             if (!series.TryAdd(rate.ReferenceDate, rate.Value))
             {
                 throw new DomainException(
+                    "Há uma cotação repetida.",
                     $"Cotação duplicada de {rate.IndexType} para {rate.ReferenceDate:yyyy-MM-dd}.");
             }
         }
@@ -95,14 +96,14 @@ public sealed class MarketData
     // competência seguidos que terminam no último publicado, em percentual com 2 casas. O produtório
     // não tem arredondamento intermediário; o único arredondamento é no percentual final. Sem os 12
     // meses, ou sem nenhum IPCA, devolve falso e o motivo.
-    public bool TryGetProjectedIpca(out decimal variation, [NotNullWhen(false)] out string? failure)
+    public bool TryGetProjectedIpca(out decimal variation, [NotNullWhen(false)] out DomainException? failure)
     {
         variation = 0m;
 
         var last = LastPublishedIpca;
         if (last is null)
         {
-            failure = "Não há cotação de IPCA publicada para estimar a projeção.";
+            failure = MissingIpca();
             return false;
         }
 
@@ -128,9 +129,14 @@ public sealed class MarketData
 
         if (firstMissing is not null)
         {
-            failure =
+            failure = new DomainException(
+                $"Para estimar a inflação (IPCA) que ainda não saiu, precisamos dos últimos {IpcaWindowMonths} meses, "
+                + $"e falta a de {PtBrText.Month(firstMissing.Value)}.",
                 $"A projeção futura do IPCA exige os {IpcaWindowMonths} meses de {start:yyyy-MM} a {end:yyyy-MM}; "
-                + $"há {present}, falta {firstMissing.Value:yyyy-MM}.";
+                + $"há {present}, falta {firstMissing.Value:yyyy-MM}.")
+            {
+                IsMissingRate = true
+            };
             return false;
         }
 
@@ -139,4 +145,12 @@ public sealed class MarketData
         failure = null;
         return true;
     }
+
+    // Sem nenhum IPCA importado: vale para a estimativa e para a projeção.
+    internal static DomainException MissingIpca() =>
+        new("Ainda não temos a inflação (IPCA). Tente de novo mais tarde.",
+            "Não há cotação de IPCA publicada para estimar a projeção.")
+        {
+            IsMissingRate = true
+        };
 }

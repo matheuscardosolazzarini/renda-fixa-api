@@ -33,12 +33,13 @@ public class IndexMonthlyPeriodTests
     }
 
     [Theory]
-    [InlineData(IndexType.Cdi, "2016-12-15", "2026-12-16")] // um dia acima do limite
-    [InlineData(IndexType.Ipca, "2016-12-15", "2026-12-16")]
-    [InlineData(IndexType.Cdi, "2016-01-31", "2026-02-01")]
-    [InlineData(IndexType.Ipca, "2016-01-31", "2026-02-01")]
-    [InlineData(IndexType.Cdi, "2016-02-29", "2026-03-01")]
-    public void Periodo_acima_de_120_meses_pelas_datas_pedidas_e_rejeitado(IndexType indexType, string from, string to)
+    [InlineData(IndexType.Cdi, "2016-12-15", "2026-12-16", "15/12/2016")] // um dia acima do limite
+    [InlineData(IndexType.Ipca, "2016-12-15", "2026-12-16", "15/12/2016")]
+    [InlineData(IndexType.Cdi, "2016-01-31", "2026-02-01", "31/01/2016")]
+    [InlineData(IndexType.Ipca, "2016-01-31", "2026-02-01", "31/01/2016")]
+    [InlineData(IndexType.Cdi, "2016-02-29", "2026-03-01", "29/02/2016")]
+    public void Periodo_acima_de_120_meses_pelas_datas_pedidas_e_rejeitado(
+        IndexType indexType, string from, string to, string fromInMessage)
     {
         // Arrange
         var requestedFrom = DateOnly.Parse(from);
@@ -49,8 +50,8 @@ public class IndexMonthlyPeriodTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Contains("120 meses", exception.Message);
-        Assert.Contains(from, exception.Message);
+        Assert.Contains("10 anos", exception.Message);
+        Assert.Contains(fromInMessage, exception.Message);
     }
 
     [Theory]
@@ -67,7 +68,7 @@ public class IndexMonthlyPeriodTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("A data inicial não pode ser posterior à data final.", exception.Message);
+        Assert.Equal("A data inicial não pode ser depois da data final.", exception.Message);
     }
 
     [Fact]
@@ -82,8 +83,7 @@ public class IndexMonthlyPeriodTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(
-            "O período de 2026-11-17 a 2026-11-17 está vazio: no CDI a data final não entra no "
-            + "acumulado, então to precisa ser posterior a from.",
+            "No CDI, a data final precisa ser depois da data inicial.",
             exception.Message);
     }
 
@@ -126,6 +126,6 @@ public class IndexMonthlyPeriodTests
 
         // Assert
         var exception = Assert.Throws<DomainException>(act);
-        Assert.Equal("A data inicial não pode ser posterior à data final.", exception.Message);
+        Assert.Equal("A data inicial não pode ser depois da data final.", exception.Message);
     }
 }

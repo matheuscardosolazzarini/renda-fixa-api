@@ -44,6 +44,7 @@ public class GetPortfolioSummaryUseCase : IGetPortfolioSummaryUseCase
             if (!assets.ContainsKey(position.AssetId))
             {
                 return ApiResponse<PortfolioSummaryResponse>.NotFound(
+                    "Não encontramos o investimento de um dos depósitos.",
                     $"Título vinculado à posição {position.Id} não encontrado.");
             }
         }
@@ -62,7 +63,7 @@ public class GetPortfolioSummaryUseCase : IGetPortfolioSummaryUseCase
         }
         catch (DomainException ex)
         {
-            return ApiResponse<PortfolioSummaryResponse>.BadRequest(ex.Message);
+            return ApiResponse<PortfolioSummaryResponse>.BadRequest(ex);
         }
 
         // Lista única: posição, título, projeção e data usada. Alimenta os totais (RN-07) e os itens de

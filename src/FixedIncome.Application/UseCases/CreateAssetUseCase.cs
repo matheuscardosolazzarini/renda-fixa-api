@@ -26,13 +26,15 @@ public class CreateAssetUseCase : ICreateAssetUseCase
         if (!Enum.TryParse<AssetType>(request.AssetType, ignoreCase: true, out var assetType)
             || !Enum.IsDefined(assetType))
         {
-            return ApiResponse<AssetResponse>.BadRequest($"AssetType inválido: {request.AssetType}.");
+            return ApiResponse<AssetResponse>.BadRequest(
+                "Escolha o tipo do investimento: CDB, LCI, LCA ou Tesouro.", fields: ["assetType"]);
         }
 
         if (!Enum.TryParse<IndexType>(request.IndexType, ignoreCase: true, out var indexType)
             || !Enum.IsDefined(indexType))
         {
-            return ApiResponse<AssetResponse>.BadRequest($"IndexType inválido: {request.IndexType}.");
+            return ApiResponse<AssetResponse>.BadRequest(
+                "Escolha como o investimento rende: CDI, inflação (IPCA) ou taxa fixa.", fields: ["indexType"]);
         }
 
         try
@@ -52,7 +54,7 @@ public class CreateAssetUseCase : ICreateAssetUseCase
         }
         catch (DomainException ex)
         {
-            return ApiResponse<AssetResponse>.BadRequest(ex.Message);
+            return ApiResponse<AssetResponse>.BadRequest(ex);
         }
     }
 }

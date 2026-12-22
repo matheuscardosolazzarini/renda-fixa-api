@@ -25,14 +25,14 @@ public class DeleteAssetUseCase : IDeleteAssetUseCase
 
         if (asset is null)
         {
-            return ApiResponse<object>.NotFound($"Título com id {id} não encontrado.");
+            return AssetNotFound.Response<object>(id);
         }
 
         var positions = await _positionRepository.GetByAssetIdAsync(id);
 
         if (positions.Any())
         {
-            return ApiResponse<object>.BadRequest("Título possui aportes e não pode ser removido.");
+            return ApiResponse<object>.BadRequest("Este investimento tem depósitos e não pode ser excluído.");
         }
 
         try
