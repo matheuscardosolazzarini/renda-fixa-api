@@ -496,7 +496,7 @@ graphify-out/
 crash.log
 .terraform.tfstate.lock.info
 
-# Migration bundle gerado na raiz (README, --output efbundle)
+# Migration bundle gerado na raiz (docs/EXECUCAO.md, --output efbundle)
 efbundle
 
 # Stryker.NET

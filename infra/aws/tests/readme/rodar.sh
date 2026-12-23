@@ -12,7 +12,7 @@ set -uo pipefail
 
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$dir/../../../.." && pwd)"
-readme="${README:-$repo/README.md}"
+readme="${README:-$repo/docs/NUVEM-AWS.md}"
 backend="$repo/infra/aws/environments/aws.backend.hcl"
 raiz="$(mktemp -d)"
 trap 'rm -rf "$raiz"' EXIT

@@ -609,7 +609,7 @@ Uma tarefa só está concluída quando passa nos sete pontos abaixo, além dos c
 2. `dotnet build` e `dotnet test` passam.
 3. As regras novas têm testes, incluindo os casos de fronteira, e o CI está verde.
 4. A `revisao-de-fase` rodou sem pendências.
-5. O README está atualizado.
+5. A documentação está atualizada no arquivo certo: contrato em `API.md`, execução e configuração em `EXECUCAO.md`, AWS em `NUVEM-AWS.md`, testes em `TESTES.md`. No README, os números da seção "Qualidade em números".
 6. Existe um PR descrevendo o que mudou e por quê, mesmo trabalhando sozinho.
 7. A partir da F8, a imagem da versão foi publicada no GHCR e passou no smoke test do pipeline.
 
