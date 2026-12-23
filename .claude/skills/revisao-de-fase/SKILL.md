@@ -18,6 +18,9 @@ marcado como fora de escopo que tenha sido implementado mesmo assim.
 Antecipação de fase seguinte é problema, não adiantamento de trabalho: ela escapa da
 revisão que a fase correspondente teria.
 
+Confira se a documentação afetada foi atualizada no arquivo certo, conforme a seção "Documentação" do
+`CLAUDE.md`.
+
 ## 2. Camadas
 
 ```bash

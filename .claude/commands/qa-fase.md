@@ -10,7 +10,7 @@ Você coordena o QA. Não corrige nada durante o QA.
 ## Etapa 1 — Roteiro
 
 Se `docs/QA-$ARGUMENTS-ROTEIRO.md` não existir, chame o `qa-exploratorio` com o modelo Opus para
-escrever o roteiro a partir da especificação, do ROADMAP, do README e da
+escrever o roteiro a partir da especificação, do ROADMAP, do `docs/API.md`, do `docs/EXECUCAO.md` e da
 `docs/VALIDACAO-$ARGUMENTS.md`, focando no que a validação não cobriu. **PARE** e peça a aprovação
 do Matheus para o roteiro.
 

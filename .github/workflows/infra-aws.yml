@@ -9,7 +9,7 @@ on:
     paths:
       - "infra/aws/**"
       - ".github/workflows/infra-aws.yml"
-      - "README.md" # tests/readme confere o roteiro de lock preso e os caminhos dos scripts
+      - "docs/NUVEM-AWS.md" # tests/readme confere o roteiro de lock preso e os caminhos dos scripts
   workflow_dispatch:
     inputs:
       acao:

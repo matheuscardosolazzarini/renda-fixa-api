@@ -74,6 +74,18 @@ com NetArchTest.Rules: violação quebra o build.
 Mutation testing do Domain: `dotnet tool restore` e, em `tests/FixedIncome.Domain.Tests`,
 `dotnet stryker`. O limite de score é 80%; abaixo disso o comando falha.
 
+## Documentação
+
+O `README.md` é para quem avalia o portfólio e tem no máximo 200 linhas. O resto fica em `docs/`:
+
+- `API.md`: rotas, regras de cálculo, erros e exemplos de resposta.
+- `EXECUCAO.md`: como subir, configuração e imagem publicada.
+- `NUVEM-AWS.md`: ambiente na AWS. O teste `infra/aws/tests/readme/rodar.sh` confere este arquivo.
+- `TESTES.md`: como rodar e o que cada frente garante.
+
+Contagem de testes, cobertura e mutation score atuais ficam só em "Qualidade em números", no README. O
+histórico por fase continua no `ROADMAP.md` e no `VALIDACAO-Fx.md`.
+
 ## Restrições
 
 Não adicione pacotes NuGet além dos já presentes sem justificar a necessidade.
