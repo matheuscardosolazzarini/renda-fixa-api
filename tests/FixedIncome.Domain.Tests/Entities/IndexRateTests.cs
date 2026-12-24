@@ -188,4 +188,31 @@ public class IndexRateTests
         var exception = Assert.Throws<DomainException>(act);
         Assert.Equal(message, exception.Message);
     }
+
+    [Theory]
+    [InlineData(IndexType.Cdi, "-0.000001", "Cotação recusada de Cdi para 2026-09-01: -0.000001.")]
+    [InlineData(IndexType.Cdi, "5.000001", "Cotação recusada de Cdi para 2026-09-01: 5.000001.")]
+    [InlineData(IndexType.Ipca, "100.000001", "Cotação recusada de Ipca para 2026-09-01: 100.000001.")]
+    public void Recusa_pela_faixa_leva_a_serie_a_data_e_o_valor_ao_log_em_qualquer_cultura(
+        IndexType indexType, string value, string detail)
+    {
+        // Arrange
+        var quote = decimal.Parse(value, CultureInfo.InvariantCulture);
+        var previousCulture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pt-BR");
+
+        try
+        {
+            // Act
+            Action act = () => new IndexRate(indexType, new DateOnly(2026, 9, 1), quote);
+
+            // Assert
+            var exception = Assert.Throws<DomainException>(act);
+            Assert.Equal(detail, exception.Detail);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
 }

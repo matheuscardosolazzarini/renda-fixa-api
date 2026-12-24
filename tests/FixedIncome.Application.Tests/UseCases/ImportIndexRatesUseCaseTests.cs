@@ -561,6 +561,23 @@ public class ImportIndexRatesUseCaseTests
     }
 
     [Fact]
+    public async Task Cancelamento_na_leitura_das_cotacoes_ja_gravadas_sobe_sem_virar_falha()
+    {
+        // Arrange
+        using var cancellation = new CancellationTokenSource();
+        var harness = new Harness(HolidaysSince2020());
+        harness.SeedCompleteSeries(new DateOnly(2025, 4, 29), new DateOnly(2025, 3, 1));
+        harness.Repository.BeforePeriodRead = cancellation.Cancel;
+
+        // Act
+        var act = () => harness.UseCase.ExecuteAsync(cancellation.Token);
+
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(act);
+        Assert.DoesNotContain(harness.Logger.Entries, e => e.Level >= LogLevel.Warning);
+    }
+
+    [Fact]
     public async Task Mes_de_ipca_que_falta_e_importado_mesmo_sem_nenhum_feriado_cadastrado()
     {
         // Arrange: sem calendário, o CDI falha; o IPCA não depende dele.
@@ -736,10 +753,18 @@ public class ImportIndexRatesUseCaseTests
 
         public void Remove(IndexType type, DateOnly date) => _rates.Remove((type, date));
 
-        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_rates.Values
+        // Roda antes da leitura do período, que confere o token como a consulta ao banco.
+        public Action? BeforePeriodRead { get; set; }
+
+        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+        {
+            BeforePeriodRead?.Invoke();
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return Task.FromResult(_rates.Values
                 .Where(r => r.IndexType == indexType && r.ReferenceDate >= from && r.ReferenceDate <= to)
                 .AsEnumerable());
+        }
 
         public Task<IndexRate?> GetLastBeforeAsync(IndexType indexType, DateOnly date) =>
             Task.FromResult(_rates.Values

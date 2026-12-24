@@ -6,7 +6,8 @@ arquivo criado no repositório é este.
 
 **Veredito: APROVADA.** Os 16 critérios da seção F17 do `ROADMAP.md` têm evidência. O que ficou fora do
 alcance local está em "Não verificado". Depois do QA o código mudou (bug B1 do `QA-F17.md`): o que a mudança
-afeta foi refeito e está em "Depois do QA". Os números de testes e de cobertura abaixo já são os novos.
+afeta foi refeito e está em "Depois do QA". Os números abaixo são os dessa rodada; os finais, com os quatro
+ajustes feitos depois do commit da fase, estão em "Ajustes na importação e no log".
 
 - Data: 2026-12-23
 - Commit-base: `3b1820e` (branch `f17-seguranca`, igual à `main`). A árvore tinha alterações não commitadas,
@@ -147,16 +148,39 @@ contra o SGS falso: a mudança só altera o nível de um registro de log, e o `s
 pelo Nginx. Os documentos alterados no QA (`API.md`, `ESPECIFICACAO.md`, `EXECUCAO.md` e `ROADMAP.md`) não
 acrescentam comando que publique a API para a rede.
 
+## Ajustes na importação e no log
+
+Feitos em 23/12/2026, depois do commit da fase (`579c271`), a pedido do Matheus. Esta seção foi escrita por quem
+fez os ajustes, e não pelo verificador independente.
+
+| Ajuste | Teste, visto falhando antes |
+|---|---|
+| Resposta `[null]` do SGS falha a série com mensagem clara, no lugar da `NullReferenceException` | `SgsIndexRateProviderTests.Cotacao_nula_na_resposta_falha_dizendo_a_serie_e_o_periodo` (2 casos) |
+| O log da cotação recusada pela faixa diz a série, a data e o valor | `IndexRateTests.Recusa_pela_faixa_leva_a_serie_a_data_e_o_valor_ao_log_em_qualquer_cultura` (3 casos) e `IndexRatesImportIntegrationTests.Valor_fora_da_faixa_registra_a_serie_a_data_e_o_valor_recusados_no_log` |
+| O-1: a leitura das datas já gravadas recebe o token de cancelamento | `ImportIndexRatesUseCaseTests.Cancelamento_na_leitura_das_cotacoes_ja_gravadas_sobe_sem_virar_falha` |
+| Acentuação de um comentário em `GetPortfolioSummaryUseCase` e em `GetAssetProjectionUseCase` | Não se aplica: só texto |
+
+| Verificação | Resultado |
+|---|---|
+| `dotnet build` | 0 warnings, 0 erros |
+| Suíte completa | **1827** verdes: Domain 836, Application 264, Infrastructure 231, Api 488 e Architecture 8 |
+| Cobertura, linha e ramo | Domain 98,63% e 100%; Application 96,04% e 97,33%; Infrastructure 97,36% e 97,61%; Api 99,56% e 97,10% |
+| Mutation score do Domain | **96,28%** (582 mortos, 13 timeout, 23 sobreviventes), nenhum sobrevivente em linha alterada |
+
+Nenhum valor calculado muda: nenhum cálculo foi tocado. A comparação com a `main`, os contêineres e o front não
+foram repetidos.
+
 ## Observações (não bloqueiam)
 
 - **O-1 (baixa).** Em `ImportIndexRatesUseCase.FillGapsAsync`, a leitura das datas já gravadas não recebe o
   token de cancelamento, embora o repositório o aceite. É uma consulta curta, na importação em segundo plano.
+  Corrigida depois ("Ajustes na importação e no log").
 - **O-2 (informativa).** Com 1000 depósitos e 0,25 vCPU, o resumo em 2050 fica abaixo dos 15 s do front para
   um pedido sozinho, com pouca folga. Está previsto na spec (conta do teto).
 
 ## Não verificado
 
-- **GitHub Actions.** A fase não foi commitada nem enviada: não há execução de CI dela.
+- **GitHub Actions.** Quando a validação foi feita, a fase não tinha sido commitada nem enviada.
 - **AWS de verdade.** O health check do ALB foi conferido só por `terraform test` e por um contêiner local
   com `AllowedHosts=*` e IP no `Host`.
 - **SGS de verdade.** A importação de ponta a ponta usou um servidor falso.

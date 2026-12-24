@@ -443,6 +443,22 @@ public class SgsIndexRateProviderTests
         await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(act);
     }
 
+    [Theory]
+    [InlineData("[null]")]
+    [InlineData("""[{"data":"11/09/2026","valor":"0.050788"},null]""")]
+    public async Task Cotacao_nula_na_resposta_falha_dizendo_a_serie_e_o_periodo(string corpo)
+    {
+        // Arrange
+        var provider = CreateProvider(new HttpMessageHandlerStub(HttpStatusCode.OK, corpo));
+
+        // Act
+        var act = () => provider.FetchAsync(IndexType.Cdi, new DateOnly(2026, 9, 11), new DateOnly(2026, 9, 14));
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<FormatException>(act);
+        Assert.Equal("SGS série 12 devolveu uma cotação nula para 2026-09-11 a 2026-09-14.", exception.Message);
+    }
+
     [Fact]
     public async Task Resposta_200_com_json_null_devolve_lista_vazia()
     {

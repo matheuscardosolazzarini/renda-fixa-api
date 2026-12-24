@@ -702,10 +702,10 @@ Decisão de 23/12/2026. Revisar todos se a API for publicada de forma permanente
 - [ ] **Front: carteira cheia.** No cadastro de investimento com o primeiro depósito, a tela junta "Registre o
   depósito de novo." à mensagem do teto, e repetir não funciona (QA-F17).
 - [ ] **Front: gráfico do Detalhe recusado pelo limite.** O texto não diz para esperar (QA-F17).
-- [ ] **API: riscos baixos do QA.** Estão em `QA-F17.md`, "Riscos". O mais útil é registrar no log a data e o
-  valor da cotação recusada pela faixa plausível.
-- [ ] **API: resposta `[null]` do SGS, anterior à fase.** Vira `NullReferenceException` no log. Nada é gravado, e a
-  série falha como em qualquer resposta inválida (QA-F17).
+- [x] **API: log da cotação recusada pela faixa.** Diz a série, a data e o valor (23/12/2026).
+- [x] **API: resposta `[null]` do SGS, anterior à fase.** Falha a série com uma mensagem clara, no lugar da
+  `NullReferenceException` (23/12/2026).
+- [ ] **API: outros riscos baixos do QA.** Estão em `QA-F17.md`, "Riscos".
 
 ## Definição de pronto (vale para toda tarefa)
 

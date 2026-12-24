@@ -49,7 +49,7 @@ public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
         try
         {
             projected = await _projector.ProjectAsync(positions, assets, referenceDate, cancellationToken);
-            // RN-07: os totais somam os valores jÃ¡ arredondados das projeÃ§Ãµes individuais.
+            // RN-07: os totais somam os valores já arredondados das projeções individuais.
             summary = PortfolioSummary.Create(projected.Items.Select(p => (p.Projection, p.Asset.Id, p.Asset.AssetType)));
         }
         catch (DomainException ex)

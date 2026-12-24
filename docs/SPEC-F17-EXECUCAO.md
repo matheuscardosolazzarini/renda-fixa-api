@@ -113,7 +113,8 @@ a 433 desde janeiro de 1980 (563 meses). A API só importa desde 2020, mas a fai
 - CDI 0 continua aceito, como a especificação já permite.
 - Fora da faixa, `DomainException`. A mensagem só aparece no log da importação, como as outras de `IndexRate`
   (F16, tabela E): "O valor do CDI está fora da faixa aceita, de 0% a 5% ao dia." e "O valor do IPCA está fora
-  da faixa aceita, de -10% a 100% no mês.". O CDI negativo mantém a mensagem atual.
+  da faixa aceita, de -10% a 100% no mês.". O CDI negativo mantém a mensagem atual. O detalhe do log diz a série, a
+  data e o valor recusados (ajuste depois do QA).
 - A consulta com um valor fora da faixa falha inteira e nada dela é gravado, como já acontece com CDI negativo.
   Enquanto a fonte mantiver o valor errado, a série para, e a projeção com data futura volta a dar 400 (RN-12). É o comportamento seguro.
 - Cotação já gravada continua legível: o EF usa o construtor privado.
@@ -144,6 +145,9 @@ e separador de linha ou de parágrafo. É usada nos três pontos em que o texto 
    pt-BR "0.36" viraria 36, dentro da faixa do IPCA.
 
 A `JsonException` do `Deserialize` não repete valor do corpo e fica como está. O teste confere isso.
+
+Uma cotação nula na lista (`[null]`) falha a série com `FormatException`, dizendo a série e o período (ajuste depois
+do QA).
 
 **D-5. D1: lacunas da série.** Em `ImportIndexRatesUseCase`, depois da busca incremental de cada série.
 

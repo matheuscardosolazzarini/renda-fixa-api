@@ -108,14 +108,16 @@ public class SgsIndexRateProvider : IIndexRateProvider
             return NoQuotes(series, 200, queryFrom, to);
         }
 
-        var items = JsonSerializer.Deserialize<List<SgsItem>>(content, JsonOptions)
-                    ?? new List<SgsItem>();
+        var items = JsonSerializer.Deserialize<List<SgsItem?>>(content, JsonOptions)
+                    ?? new List<SgsItem?>();
 
         // Violação de invariante (CDI negativo, IPCA fora do dia 1) sobe como DomainException:
         // dado inválido da fonte não deve ser gravado nem silenciado.
         // O filtro descarta o que a consulta trouxe fora do período pedido: a cotação da véspera
         // (período de um dia) e, na série mensal do IPCA, o mês anterior que o SGS devolve junto.
         return items
+            .Select(item => item ?? throw new FormatException(
+                $"SGS série {series} devolveu uma cotação nula para {FormatForLog(queryFrom)} a {FormatForLog(to)}."))
             .Select(item => (Date: ParseDate(item.Data), item.Valor))
             .Where(item => item.Date >= from && item.Date <= to)
             .Select(item => new IndexRate(type, item.Date, ParseValue(item.Valor)))

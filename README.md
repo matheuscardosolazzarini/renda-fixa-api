@@ -139,12 +139,12 @@ Medição de 23/12/2026, na F17.
 
 | Camada | Testes | Linha | Ramo |
 |---|---|---|---|
-| Domain | 833 | 98,6% | 100% |
-| Application | 263 | 96,0% | 97,3% |
-| Infrastructure | 228 | 97,4% | 97,6% |
+| Domain | 836 | 98,6% | 100% |
+| Application | 264 | 96,0% | 97,3% |
+| Infrastructure | 231 | 97,4% | 97,6% |
 | Api | 488 | 99,6% | 97,1% |
 | Architecture | 8 | não se aplica | não se aplica |
-| **Total** | **1820** | | |
+| **Total** | **1827** | | |
 
 - **Mutation score do Domain: 96,28%**, com 23 mutantes sobreviventes
   ([validação da F17](docs/VALIDACAO-F17.md)). O Stryker.NET altera o código e confere se algum teste falha;

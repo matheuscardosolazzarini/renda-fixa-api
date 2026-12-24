@@ -1,3 +1,4 @@
+using System.Globalization;
 using FixedIncome.Domain.Common;
 using FixedIncome.Domain.Enums;
 
@@ -30,12 +31,13 @@ public class IndexRate : BaseEntity
                 // O CDI diário não é negativo.
                 if (value < MinimumCdi)
                 {
-                    throw new DomainException("O valor do CDI não pode ser negativo.");
+                    throw Refused("O valor do CDI não pode ser negativo.", indexType, referenceDate, value);
                 }
 
                 if (value > MaximumCdi)
                 {
-                    throw new DomainException("O valor do CDI está fora da faixa aceita, de 0% a 5% ao dia.");
+                    throw Refused(
+                        "O valor do CDI está fora da faixa aceita, de 0% a 5% ao dia.", indexType, referenceDate, value);
                 }
 
                 break;
@@ -49,7 +51,8 @@ public class IndexRate : BaseEntity
 
                 if (value < MinimumIpca || value > MaximumIpca)
                 {
-                    throw new DomainException("O valor do IPCA está fora da faixa aceita, de -10% a 100% no mês.");
+                    throw Refused(
+                        "O valor do IPCA está fora da faixa aceita, de -10% a 100% no mês.", indexType, referenceDate, value);
                 }
 
                 break;
@@ -67,4 +70,9 @@ public class IndexRate : BaseEntity
     private IndexRate()
     {
     }
+
+    // Quem opera precisa saber qual cotação conferir na fonte: a consulta inteira é recusada por causa dela.
+    private static DomainException Refused(string message, IndexType indexType, DateOnly referenceDate, decimal value) =>
+        new(message, string.Create(
+            CultureInfo.InvariantCulture, $"Cotação recusada de {indexType} para {referenceDate:yyyy-MM-dd}: {value}."));
 }

@@ -213,6 +213,26 @@ public class IndexRatesImportIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task Valor_fora_da_faixa_registra_a_serie_a_data_e_o_valor_recusados_no_log()
+    {
+        // Arrange
+        var stub = new SgsHandlerStub(
+            cdi: [("16/04/2025", "0.055132"), ("17/04/2025", "5.000001"), ("22/04/2025", "0.055134")],
+            ipca: []);
+        var log = new LogCapture();
+        using var loggerFactory = LoggerFactory.Create(logging => logging.AddProvider(log));
+        var useCase = CreateUseCase(stub, logger: loggerFactory.CreateLogger<ImportIndexRatesUseCase>());
+
+        // Act
+        await useCase.ExecuteAsync();
+
+        // Assert
+        var failure = Assert.Single(log.Failures);
+        Assert.Equal("Falha ao importar as cotações de Cdi.", failure.Message);
+        Assert.Contains("Cotação recusada de Cdi para 2025-04-17: 5.000001.", failure.Exception?.ToString());
+    }
+
+    [Fact]
     public async Task Execucao_incremental_do_cdi_em_2035_pula_o_carnaval_do_seed_estendido_ate_o_proximo_dia_util()
     {
         // Arrange
@@ -515,7 +535,8 @@ public class IndexRatesImportIntegrationTests : IDisposable
     }
 
     // Caso de uso real sobre um contexto só dele, diferente dos usados para gravar e ler no teste.
-    private ImportIndexRatesUseCase CreateUseCase(SgsHandlerStub stub, DateTimeOffset? utcNow = null)
+    private ImportIndexRatesUseCase CreateUseCase(
+        SgsHandlerStub stub, DateTimeOffset? utcNow = null, ILogger<ImportIndexRatesUseCase>? logger = null)
     {
         var context = NewContext();
         var client = new HttpClient(stub) { BaseAddress = SgsIndexRateProvider.BaseAddress };
@@ -526,7 +547,7 @@ public class IndexRatesImportIntegrationTests : IDisposable
             new IndexRateRepository(context),
             new HolidayRepository(context),
             new FixedTimeProvider(utcNow ?? UtcNow),
-            NullLogger<ImportIndexRatesUseCase>.Instance);
+            logger ?? NullLogger<ImportIndexRatesUseCase>.Instance);
     }
 
     // Cotações de todos os dias úteis (CDI, pelos feriados do banco) ou de todos os meses (IPCA) desde o início

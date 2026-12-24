@@ -44,7 +44,7 @@ Todos de severidade baixa e da fase. A letra diz a parte.
 | A-R1 | Leitura de cotações abandonada ocupa a vaga até a consulta terminar: só as projeções são canceladas (D-10) | Aceito |
 | A-R2 | Quanto o teto passa depende de quantos depósitos chegam juntos: trinta ao mesmo tempo passaram dele em até 14 | Texto da RN-22 ajustado |
 | A-R3 | Com teto configurado em 1, a mensagem diz "1 depósitos" | Aceito |
-| B-R1 | O log da cotação recusada pela faixa não diz a data nem o valor | Pendente, no ROADMAP |
+| B-R1 | O log da cotação recusada pela faixa não diz a data nem o valor | Corrigido em 23/12/2026: diz a série, a data e o valor |
 | B-R2 | Uma lacuna antiga com valor implausível na fonte segura as lacunas seguintes da mesma série até a fonte corrigir. As cotações novas continuam entrando (D-5) | Aceito |
 | B-R3 | Pedido sem nome de host é aceito, como na `main` | Documentado no `EXECUCAO.md` |
 | B-R4 | Nome digitado errado em `AllowedHosts` sobe sem aviso, e a API recusa os pedidos | Documentado no `EXECUCAO.md` |
@@ -55,7 +55,8 @@ Observação: cada cancelamento vai para o log em `Information` com a pilha inte
 
 ## Anterior à fase
 
-- Uma resposta `[null]` do SGS vira `NullReferenceException` no log, igual na `main`. Nada é gravado.
+- Uma resposta `[null]` do SGS vira `NullReferenceException` no log, igual na `main`. Nada é gravado. Corrigido em
+  23/12/2026: a série falha com uma mensagem que diz o que veio.
 - Seguir a data sugerida numa mensagem de erro às vezes leva a outro 400. Já registrado no QA da F16 (RA1).
 
 ## Do front

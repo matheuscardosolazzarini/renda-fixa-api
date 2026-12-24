@@ -193,7 +193,8 @@ public class ImportIndexRatesUseCase : IImportIndexRatesUseCase
             return 0;
         }
 
-        var stored = (await _indexRateRepository.GetByIndexTypeAndPeriodAsync(type, expected[0], expected[^1]))
+        var stored = (await _indexRateRepository.GetByIndexTypeAndPeriodAsync(
+                type, expected[0], expected[^1], cancellationToken))
             .Select(rate => rate.ReferenceDate)
             .ToHashSet();
         var periods = MissingPeriods(expected, stored);
