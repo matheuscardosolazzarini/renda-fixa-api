@@ -37,6 +37,7 @@ public class PositionsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<IEnumerable<PositionResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<IEnumerable<PositionResponse>>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetAll()
     {
         var response = await _getAllPositionsUseCase.ExecuteAsync();
@@ -47,9 +48,10 @@ public class PositionsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<PositionProjectionResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<PositionProjectionResponse>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<PositionProjectionResponse>), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetProjection(Guid id, [FromQuery] DateOnly? referenceDate)
+    [ProducesResponseType(typeof(ApiResponse<PositionProjectionResponse>), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> GetProjection(Guid id, [FromQuery] DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
-        var response = await _getPositionProjectionUseCase.ExecuteAsync(id, referenceDate);
+        var response = await _getPositionProjectionUseCase.ExecuteAsync(id, referenceDate, cancellationToken);
         return StatusCode(response.StatusCode, response);
     }
 }

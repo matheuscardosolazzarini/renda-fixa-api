@@ -50,6 +50,16 @@ public class ExceptionHandlingMiddleware
         {
             await WriteRejectedBodyAsync(context, ex, StatusCodes.Status400BadRequest);
         }
+        // Cliente que desistiu não é falha da API. Sem resposta a quem responder: o 499 só aparece no
+        // log. O cancelamento que o cliente não pediu cai no catch geral.
+        catch (OperationCanceledException ex) when (context.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogInformation(ex, "Pedido cancelado pelo cliente.");
+            if (!context.Response.HasStarted)
+            {
+                context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            }
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Exceção não tratada capturada pelo middleware.");

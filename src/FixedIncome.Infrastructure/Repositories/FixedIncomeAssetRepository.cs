@@ -15,18 +15,18 @@ public class FixedIncomeAssetRepository : IFixedIncomeAssetRepository
         _context = context;
     }
 
-    public async Task<IEnumerable<FixedIncomeAsset>> GetAllAsync()
+    public async Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         return await _context.FixedIncomeAssets
             .AsNoTracking()
             .OrderBy(a => a.Name)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<FixedIncomeAsset?> GetByIdAsync(Guid id)
+    public async Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await _context.FixedIncomeAssets
-            .FirstOrDefaultAsync(a => a.Id == id);
+            .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
     }
 
     public async Task AddAsync(FixedIncomeAsset asset)

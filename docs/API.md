@@ -142,11 +142,23 @@ datas de um título com aportes):
   (`"Lci,Lca"`) ou número dá 400.
 - `name` e `issuer` recusam caractere de controle, quebra de linha e caractere que muda a direção do
   texto. Emojis são aceitos, e investimentos já gravados continuam legíveis.
-- Corpo acima do limite do servidor (30 MB) dá 413, corpo que para de chegar dá 408, e corpo malformado
-  ou com bytes que não batem com o charset declarado dá 400. O envelope é o mesmo.
+- Corpo acima de 16 KB (16.384 bytes) dá 413, corpo que para de chegar dá 408, e corpo malformado
+  ou com bytes que não batem com o charset declarado dá 400. O envelope é o mesmo. Em
+  `Transfer-Encoding: chunked`, a marcação dos pedaços também conta, então o corpo útil aceito é menor
+  que 16 KB, e bem menor se os pedaços forem muito pequenos.
 - Acima do limite de escritas (`POST`, `PUT`, `PATCH` e `DELETE`; hoje não há rota `PATCH`), a resposta
-  é 429 com `Retry-After`. O padrão é de 30 por minuto por IP; leituras e `/health` não têm limite. O
-  valor é configurável: veja [Limite de escritas](EXECUCAO.md#limite-de-escritas).
+  é 429 com `Retry-After` e a mensagem "Foram muitas alterações em pouco tempo. Espere um minuto e tente
+  de novo.". O padrão é de 30 por minuto por IP. O valor é configurável: veja
+  [Limite de escritas](EXECUCAO.md#limite-de-escritas).
+- Acima do limite de leituras, a resposta é 429 com a mensagem "Foram muitas consultas em pouco tempo.
+  Espere um minuto e tente de novo.". `Retry-After` vem quando o limite por minuto o informa. O padrão
+  é de 1200 leituras por minuto por IP, e 8 leituras ao mesmo tempo, com fila de 128. `/health` não tem
+  limite. Veja [Limite de leituras](EXECUCAO.md#limite-de-leituras).
+- Cadastro de depósito com a carteira no teto de 1.000 depósitos dá 400 com a mensagem "Sua carteira
+  chegou ao limite de 1.000 depósitos e não aceita novos.", sem campo em `fields`. O teto é configurável
+  por `Portfolio:MaxPositions`, veja [Configuração](EXECUCAO.md#configuração).
+- Requisição com um `Host` fora de `AllowedHosts` dá 400 sem corpo. O motivo vai para o log da API. Veja
+  [Hosts permitidos](EXECUCAO.md#hosts-permitidos).
 
 ## Indexadores e cotações
 
@@ -157,7 +169,16 @@ recuperar falhas temporárias do provedor sem intervenção manual.
 
 Cada consulta tem 30 s por tentativa e 120 s no total, contando a leitura do corpo. Se o tempo acaba, a
 falha vai para o log, e o ciclo seguinte tenta de novo sem reiniciar a API. Desligar a API
-no meio da importação cancela a consulta, sem registrar falha, e cada série só é gravada inteira.
+no meio da importação cancela a consulta, sem registrar falha. A busca nova e cada período preenchido são
+gravados à parte, cada um inteiro.
+
+A resposta do SGS é lida até 1 MB (1.048.576 bytes); acima disso a consulta falha e a falha vai para o log.
+Se a série tiver dias faltando, a importação pede só o que falta. Com mais de cinco lacunas, faz um pedido só,
+do primeiro ao último dia que falta. Cotação já gravada nunca é alterada.
+
+A cotação precisa estar na faixa plausível: CDI de 0% a 5% ao dia, e IPCA de -10% a 100% no mês. Uma cotação fora
+dela recusa a consulta inteira, e nada dessa consulta é gravado. A falha vai para o log, e a série fica parada
+enquanto o SGS mantiver o valor.
 
 Para desligar a importação ou trocar o endereço do SGS, veja [Configuração](EXECUCAO.md#configuração).
 Sem cotações importadas, a projeção de CDI e de IPCA+ falha; a de PreFixed não depende delas.

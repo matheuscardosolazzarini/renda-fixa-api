@@ -1532,7 +1532,7 @@ public class GetPortfolioSummaryUseCaseTests
             _holidays = holidays;
         }
 
-        public Task<IEnumerable<Holiday>> GetAllAsync() => Task.FromResult(_holidays);
+        public Task<IEnumerable<Holiday>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_holidays);
     }
 
     private sealed class IndexRateRepositoryStub : IIndexRateRepository
@@ -1544,7 +1544,7 @@ public class GetPortfolioSummaryUseCaseTests
             _rates = rates;
         }
 
-        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to) =>
+        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
             Task.FromResult(_rates
                 .Where(r => r.IndexType == indexType && r.ReferenceDate >= from && r.ReferenceDate <= to)
                 .AsEnumerable());
@@ -1555,7 +1555,7 @@ public class GetPortfolioSummaryUseCaseTests
                 .OrderByDescending(r => r.ReferenceDate)
                 .FirstOrDefault());
 
-        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType) =>
+        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType, CancellationToken cancellationToken = default) =>
             Task.FromResult(_rates.Where(r => r.IndexType == indexType).Select(r => (DateOnly?)r.ReferenceDate).Max());
 
         public Task UpsertAsync(IEnumerable<IndexRate> rates) => Task.CompletedTask;
@@ -1572,13 +1572,13 @@ public class GetPortfolioSummaryUseCaseTests
             _assets = assets;
         }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync()
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             GetAllCallCount++;
             return Task.FromResult(_assets);
         }
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id) =>
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(_assets.SingleOrDefault(asset => asset.Id == id));
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
@@ -1597,12 +1597,14 @@ public class GetPortfolioSummaryUseCaseTests
             _positions = positions;
         }
 
-        public Task<IEnumerable<Position>> GetAllAsync() => Task.FromResult(_positions);
+        public Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_positions);
 
-        public Task<Position?> GetByIdAsync(Guid id) => Task.FromResult<Position?>(null);
+        public Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<Position?>(null);
 
-        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId) =>
+        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default) =>
             Task.FromResult(_positions.Where(p => p.AssetId == assetId).AsEnumerable());
+
+        public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
 
         public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }

@@ -11,6 +11,13 @@ public class IndexRate : BaseEntity
     // Início das séries do CDI e do IPCA: a importação parte daqui e não há dado anterior.
     public static readonly DateOnly SeriesStart = new(2020, 1, 1);
 
+    // Faixa plausível, com os limites inclusivos: barra o absurdo vindo da fonte, não todo erro. Os
+    // extremos cobrem as séries 12 e 433 inteiras do SGS, e não só o período importado.
+    public const decimal MinimumCdi = 0m;
+    public const decimal MaximumCdi = 5m;
+    public const decimal MinimumIpca = -10m;
+    public const decimal MaximumIpca = 100m;
+
     public IndexType IndexType { get; private set; }
     public DateOnly ReferenceDate { get; private set; }
     public decimal Value { get; private set; }
@@ -21,9 +28,14 @@ public class IndexRate : BaseEntity
         {
             case IndexType.Cdi:
                 // O CDI diário não é negativo.
-                if (value < 0)
+                if (value < MinimumCdi)
                 {
                     throw new DomainException("O valor do CDI não pode ser negativo.");
+                }
+
+                if (value > MaximumCdi)
+                {
+                    throw new DomainException("O valor do CDI está fora da faixa aceita, de 0% a 5% ao dia.");
                 }
 
                 break;
@@ -33,6 +45,11 @@ public class IndexRate : BaseEntity
                 if (referenceDate.Day != 1)
                 {
                     throw new DomainException("A data de referência do IPCA deve ser o primeiro dia do mês.");
+                }
+
+                if (value < MinimumIpca || value > MaximumIpca)
+                {
+                    throw new DomainException("O valor do IPCA está fora da faixa aceita, de -10% a 100% no mês.");
                 }
 
                 break;

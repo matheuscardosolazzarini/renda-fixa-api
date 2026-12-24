@@ -516,7 +516,7 @@ public class IndexMonthlyVariationCdiTests
         {
             if (Calendar.IsBusinessDay(day))
             {
-                rates.Add(Cdi(day.ToString("yyyy-MM-dd"), 1_000_000_000_000_000_000_000_000_000m));
+                rates.Add(StoredCdi(day.ToString("yyyy-MM-dd"), 1_000_000_000_000_000_000_000_000_000m));
             }
         }
 

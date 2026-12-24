@@ -14,11 +14,11 @@ public class HolidayRepository : IHolidayRepository
         _context = context;
     }
 
-    public async Task<IEnumerable<Holiday>> GetAllAsync()
+    public async Task<IEnumerable<Holiday>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         return await _context.Holidays
             .AsNoTracking()
             .OrderBy(h => h.Date)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 }

@@ -27,6 +27,35 @@ public class ColumnLimitsTests(PostgreSqlFixture postgres) : ApiTestBase(postgre
         return json.RootElement.GetProperty("data").GetProperty("id").GetGuid();
     }
 
+    // O limite de 16 KB do corpo não pode recusar o maior cadastro válido, nem na forma mais longa do JSON.
+    [Fact]
+    public async Task Maior_cadastro_valido_todo_em_escapes_unicode_e_aceito_e_cabe_no_limite_do_corpo()
+    {
+        // Arrange
+        static string Escape(string text) => string.Concat(text.Select(c => $"\\u{(int)c:x4}"));
+        static string Text(string name, string value) => $"\"{Escape(name)}\":\"{Escape(value)}\"";
+        var longest = new string('é', 120);
+        var body = "{" + string.Join(
+            ",",
+            Text("name", longest),
+            Text("issuer", longest),
+            Text("assetType", "Cdb"),
+            Text("indexType", "PreFixed"),
+            $"\"{Escape("rate")}\":12.123456",
+            Text("issueDate", "2026-01-01"),
+            Text("maturityDate", "2027-01-01")) + "}";
+
+        // Act
+        var response = await Client.PostAsync("/api/assets", Json(body));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = await ReadJsonAsync(response);
+        Assert.Equal(longest, json.RootElement.GetProperty("data").GetProperty("name").GetString());
+        Assert.Equal(longest, json.RootElement.GetProperty("data").GetProperty("issuer").GetString());
+        Assert.True(Encoding.UTF8.GetByteCount(body) < 16_384);
+    }
+
     [Fact]
     public async Task Cadastro_de_titulo_com_taxa_1e15_retorna_400_e_nao_500()
     {

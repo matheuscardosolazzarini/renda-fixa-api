@@ -101,7 +101,7 @@ public class GetIndexRatesUseCaseTests
             _rates = rates;
         }
 
-        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to) =>
+        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
             Task.FromResult(_rates
                 .Where(r => r.IndexType == indexType && r.ReferenceDate >= from && r.ReferenceDate <= to)
                 .OrderBy(r => r.ReferenceDate)
@@ -110,7 +110,7 @@ public class GetIndexRatesUseCaseTests
         public Task<IndexRate?> GetLastBeforeAsync(IndexType indexType, DateOnly date) =>
             Task.FromResult<IndexRate?>(null);
 
-        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType) => Task.FromResult<DateOnly?>(null);
+        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType, CancellationToken cancellationToken = default) => Task.FromResult<DateOnly?>(null);
 
         public Task UpsertAsync(IEnumerable<IndexRate> rates) => Task.CompletedTask;
     }

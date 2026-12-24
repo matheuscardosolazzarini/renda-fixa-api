@@ -70,6 +70,41 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         Assert.Empty(result);
     }
 
+    // RN-22: o teto é da carteira inteira, não de cada título.
+    [Fact]
+    public async Task Contagem_de_aportes_soma_os_de_todos_os_titulos()
+    {
+        // Arrange
+        var asset = CriarTitulo();
+        var outroAsset = CriarTitulo("CDB Banco Z");
+        Context.FixedIncomeAssets.AddRange(asset, outroAsset);
+        await Context.SaveChangesAsync();
+        var repositoryDeEscrita = new PositionRepository(Context);
+        await repositoryDeEscrita.AddAsync(new Position(asset, 1_000m, new DateOnly(2025, 6, 1)), asset);
+        await repositoryDeEscrita.AddAsync(new Position(asset, 1_000m, new DateOnly(2025, 6, 2)), asset);
+        await repositoryDeEscrita.AddAsync(new Position(outroAsset, 1_000m, new DateOnly(2025, 6, 3)), outroAsset);
+        using var contextoDeLeitura = CriarContexto();
+
+        // Act
+        var result = await new PositionRepository(contextoDeLeitura).CountAsync();
+
+        // Assert
+        Assert.Equal(3, result);
+    }
+
+    [Fact]
+    public async Task Contagem_de_aportes_de_carteira_vazia_e_zero()
+    {
+        // Arrange
+        var repository = new PositionRepository(Context);
+
+        // Act
+        var result = await repository.CountAsync();
+
+        // Assert
+        Assert.Equal(0, result);
+    }
+
     // D-12: a ordem do consolidado, o aporte mais recente primeiro. Os aportes de outro título não
     // entram, mesmo com datas no meio do intervalo.
     [Fact]

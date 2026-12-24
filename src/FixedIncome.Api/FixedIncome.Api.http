@@ -2,6 +2,7 @@
 # Para usar o Docker, troque 5124 por 8080 na linha abaixo.
 # As requisições gravam no banco da API apontada: em 8080, na carteira do Compose. Os títulos
 # criados levam o prefixo EXEMPLO- e, depois do primeiro aporte, não podem ser removidos (RN-06).
+# As leituras têm limite de 1200 por minuto por IP: um 429 pede para esperar um minuto.
 @FixedIncome.Api_HostAddress = http://localhost:5124
 
 ### Criar título

@@ -39,6 +39,9 @@ projetada para uma data, já líquida de imposto de renda.
 - Variação mensal dos indexadores para o front (F15): a variação de cada mês de um período (RN-20)
 - Mensagens de erro para a pessoa (F16): texto em português sem termo técnico e os campos do erro
   separados do texto (RN-21), e endereço do SGS configurável
+- Correções da auditoria de segurança (F17): limite de leituras por cliente, teto de depósitos (RN-22),
+  limite do corpo do pedido, nomes de host permitidos e importação que preenche lacunas e recusa cotação
+  implausível
 
 ### Fora do escopo
 
@@ -101,7 +104,12 @@ em Cdi, e taxa real anual composta com a variação do IPCA em Ipca (RN-10).
 | Value | decimal | em percentual: % ao dia para Cdi, % no mês para Ipca |
 
 O par `IndexType` e `ReferenceDate` é único. `Value` não pode ser negativo para Cdi, mas
-pode para Ipca: deflação mensal acontece e precisa ser aceita.
+pode para Ipca: deflação mensal acontece e precisa ser aceita. A partir da F17, `Value` tem também uma
+faixa plausível por indexador, larga o bastante para todo o histórico real das séries 12 e 433 do SGS,
+inclusive o período de inflação alta. Fora dela, a consulta inteira é recusada e nada dela é gravado, porque
+um valor absurdo da fonte mudaria todas as projeções sem nenhum aviso. A faixa não pega todo erro: um valor
+errado, mas plausível, passa. Limites inclusivos (decisão de 23/12/2026): de 0 a 5% ao dia para Cdi e de
+-10 a 100% no mês para Ipca.
 
 ### Regras de negócio
 
@@ -362,6 +370,16 @@ exceção são os casos que o QA da F16 achou, corrigidos na mesma fase (decisõ
 - **Importação presa.** O limite de tempo da consulta ao SGS cobre também a leitura do corpo ("Importação
   das cotações", em decisões técnicas). Não muda resposta da API.
 
+A partir da F17 há uma resposta 4xx sem envelope: o `Host` fora da lista permitida dá 400 sem corpo, porque
+é recusado antes de o pedido chegar à API ("Hosts permitidos", em decisões técnicas). O motivo vai para o log.
+
+**RN-22 — Teto de depósitos** (v2, F17). A carteira aceita no máximo 1000 depósitos (decisão de
+23/12/2026), porque cada resumo projeta todos e um depósito não pode ser excluído. O valor pode ser mudado em
+`Portfolio:MaxPositions`; valor inválido impede a API de subir. O depósito que passaria do teto é recusado com 400 e
+mensagem própria (RN-21), sem campo. O teto só vale para o registro: a carteira que já tem mais depósitos
+que ele continua legível, com resumo e projeções. É uma proteção contra volume, e não uma contagem exata:
+depósitos registrados ao mesmo tempo podem passar dele. O limite de escritas por minuto contém esse excesso.
+
 ## Endpoints
 
 | Método | Rota | Descrição |
@@ -476,7 +494,10 @@ São regras que independem de orquestração e precisam ser testáveis sem infra
 | Regras de arquitetura (v2) | NetArchTest.Rules |
 | Mutation testing (v2) | Stryker.NET no Domain, com limite de 80% (`break`), em workflow separado (`mutation.yml`: semanal e sob demanda, fora do CI de cada push) |
 | Navegação do código | graphify, com o grafo local em `graphify-out/`, fora do versionamento |
-| Limite de escritas (v2, F14) | RateLimiter nativo do ASP.NET Core nas rotas de escrita (POST, PUT, PATCH e DELETE; hoje não há rota PATCH), por IP do cliente, com janela fixa de 30 requisições por minuto, configurável em `RateLimiting:WritesPerMinute` (decisão de 08/12/2026: os testes ponta a ponta do front fazem mais escritas que isso; valor inválido impede a API de subir). Acima disso, 429 no envelope de erro da API. Leituras não têm limite. Atrás do ALB, o IP vem do `X-Forwarded-For` pelo middleware de forwarded headers. Paginação das listas fica fora da F14, porque muda o contrato que o front usa (decisão de 07/12/2026) |
+| Limite de escritas (v2, F14) | RateLimiter nativo do ASP.NET Core nas rotas de escrita (POST, PUT, PATCH e DELETE; hoje não há rota PATCH), por IP do cliente, com janela fixa de 30 requisições por minuto, configurável em `RateLimiting:WritesPerMinute` (decisão de 08/12/2026: os testes ponta a ponta do front fazem mais escritas que isso; valor inválido impede a API de subir). Acima disso, 429 no envelope de erro da API. Leituras não tinham limite até a F17 (linha abaixo). Atrás do ALB, o IP vem do `X-Forwarded-For` pelo middleware de forwarded headers. Paginação das listas fica fora da F14, porque muda o contrato que o front usa (decisão de 07/12/2026) |
+| Limite de leituras (v2, F17) | Mesmo RateLimiter das escritas, também por IP, mas contado à parte, com dois limites: 1200 por minuto, em janela fixa, configurável em `RateLimiting:ReadsPerMinute` (valor inválido impede a API de subir), e 8 ao mesmo tempo, com fila de 128. Os valores vêm da tela mais pesada do front, o Detalhe, que faz 17 leituras em paralelo; atrás do Nginx do front, todos os navegadores chegam com o mesmo IP. Acima do limite, 429 no envelope. `/health` não tem limite (decisão de 23/12/2026) |
+| Limite do corpo (v2, F17) | 16 KB (16.384 bytes) para a API inteira, no Kestrel. O padrão do servidor, de 30 MB, não tinha relação com os pedidos da API, de poucas centenas de bytes. Acima dele, o 413 da RN-21 (decisão de 23/12/2026) |
+| Hosts permitidos (v2, F17) | `AllowedHosts` com os nomes locais e `api`, o nome com que o Nginx do front chama a API. A API só responde aos nomes com que é usada. Outro nome entra por variável de ambiente; lista vazia impede a API de subir. Na AWS, a tarefa aceita qualquer `Host`: o health check do ALB usa o IP da tarefa, que não é conhecido antes, e num endereço público a restrição não protege nada (decisão de 23/12/2026) |
 | Endereço do SGS (v2, F16) | Configurável em `Sgs:BaseUrl`, com `https://api.bcb.gov.br/` como padrão (decisão de 21/12/2026). Permite que o ponta a ponta do front use um servidor falso com respostas gravadas, porque a indisponibilidade do Banco Central derruba o CI dele (lacuna L-06 do `renda-fixa-web`). Valor que não seja uma URL absoluta `http` ou `https` impede a API de subir |
 | Projeção futura (v2, F12) | Taxa constante: o último CDI diário publicado e, no IPCA, a média geométrica dos últimos 12 meses (decisão de 26/11/2026). As expectativas do Boletim Focus ficaram de fora por exigirem mais uma fonte externa |
 
@@ -496,7 +517,15 @@ tentativa cobre a resposta inteira, do cabeçalho ao fim do corpo (F16): se o co
 transitória, vai para o log depois das tentativas, e o ciclo seguinte roda sem reiniciar a API. O limite é de
 30 s por tentativa e 120 s no total (decisão de 22/12/2026), porque a importação roda em segundo plano e uma
 falha só tenta de novo 6 horas depois. Desligar a API no meio da importação cancela a consulta: não é registrado
-como falha, e cada série só é gravada inteira.
+como falha, e cada busca só é gravada inteira.
+
+A partir da F17 (decisão de 23/12/2026), a importação também confere a série já gravada contra o
+calendário, no CDI, e contra a sequência de meses, no IPCA, e pede de novo só o período que falta. Antes,
+uma resposta incompleta do SGS deixava uma lacuna para sempre, porque a busca só andava para a frente. As
+cotações já gravadas nunca são alteradas. Com muitas lacunas, um pedido só cobre do primeiro ao último dia que
+falta, e o que já estava gravado é ignorado. A busca nova e cada período preenchido são gravados à parte, cada
+um inteiro. A resposta do SGS tem no máximo 1 MB, e o texto dela só vai para o log sem
+caracteres de controle.
 
 Comentários em português, identificadores em inglês.
 
@@ -573,6 +602,12 @@ inglês, id, chave de configuração e data em ISO, e o envelope de erro diz os 
 (RN-21). Resolve a lacuna L-07 do `renda-fixa-web`, que mostra essas mensagens como a API manda. Na
 mesma fase, o endereço do SGS passa a vir da configuração, para a L-06 do front (decisão de
 21/12/2026). Depende da F15.
+
+**F17 — Correções da auditoria de segurança.** Achados da auditoria de dezembro de 2026 que dá para
+corrigir e testar localmente: custo da projeção de CDI com data futura, limite de leituras, teto de
+depósitos (RN-22), limite do corpo, hosts permitidos, cancelamento de pedido abandonado e importação mais
+robusta. Nenhum valor calculado muda. Os achados não corrigidos estão no ROADMAP como risco aceito
+(decisão de 23/12/2026). Depende da F16.
 
 Passos e critérios de cada fase da v2 estão em `docs/ROADMAP.md`. O detalhamento de execução
 fica em `docs/SPEC-Fx-EXECUCAO.md`, escrito no começo de cada fase.

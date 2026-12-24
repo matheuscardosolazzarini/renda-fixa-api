@@ -6,6 +6,7 @@ using FixedIncome.Api.Middleware;
 using FixedIncome.Application;
 using FixedIncome.Application.Common;
 using FixedIncome.Infrastructure;
+using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
@@ -36,18 +37,35 @@ if (string.IsNullOrWhiteSpace(connectionString))
     return 1;
 }
 
+const string allowedHostsConfigurationKey = "AllowedHosts";
+var allowedHosts = builder.Configuration[allowedHostsConfigurationKey]?.Split(
+    ';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+
 const string writeLimitConfigurationKey = "RateLimiting:WritesPerMinute";
 const string knownNetworksConfigurationKey = "ForwardedHeaders:KnownNetworks";
-var writeLimitValue = builder.Configuration[writeLimitConfigurationKey];
-var writesPerMinute = 30;
-if (writeLimitValue is not null
-    && (!int.TryParse(writeLimitValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out writesPerMinute)
-        || writesPerMinute <= 0))
+if (ReadPositiveInt(builder.Configuration, writeLimitConfigurationKey, 30) is not { } writesPerMinute)
 {
-    Console.Error.WriteLine(
-        $"Configuração inválida para {writeLimitConfigurationKey}: informe um inteiro positivo.");
     return 1;
 }
+
+const string maxPositionsConfigurationKey = "Portfolio:MaxPositions";
+if (ReadPositiveInt(builder.Configuration, maxPositionsConfigurationKey, 1000) is not { } maxPositions)
+{
+    return 1;
+}
+
+const string readLimitConfigurationKey = "RateLimiting:ReadsPerMinute";
+if (ReadPositiveInt(builder.Configuration, readLimitConfigurationKey, 1200) is not { } readsPerMinute)
+{
+    return 1;
+}
+
+// O Detalhe do front faz 17 leituras em paralelo: 8 executando mais 128 na fila comportam 8 Detalhes
+// abertos no mesmo instante.
+const int concurrentReads = 8;
+const int queuedReads = 128;
+// O maior cadastro válido fica abaixo de 2 KB.
+const long maxRequestBodyBytes = 16 * 1024;
 
 var knownNetworksSection = builder.Configuration.GetSection(knownNetworksConfigurationKey);
 var knownNetworkValues = knownNetworksSection.GetChildren().Select(section => section.Value).ToArray();
@@ -99,33 +117,45 @@ if (sgsBaseUrlValue is not null)
     sgsBaseAddress = sgsUriBuilder.Uri;
 }
 
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = maxRequestBodyBytes);
+builder.Services.Configure<HostFilteringOptions>(options =>
+{
+    // Sem isso o filtro nativo recusa o Host com uma página HTML em inglês.
+    options.IncludeFailureMessage = false;
+    // A lista sem os espaços em volta dos nomes, fixada na partida: preenchida, o framework não a relê.
+    options.AllowedHosts = allowedHosts;
+});
 builder.Services.AddApplication();
+builder.Services.AddSingleton(new PortfolioLimits(maxPositions));
 builder.Services.AddInfrastructure(connectionString, sgsBaseAddress);
 builder.Services.AddIndexRatesImportJob(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddRateLimiter(options =>
 {
-    // O limitador global cobre também novas rotas de escrita sem exigir atributo por action.
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-    {
-        if (HttpMethods.IsPost(context.Request.Method)
-            || HttpMethods.IsPut(context.Request.Method)
-            || HttpMethods.IsPatch(context.Request.Method)
-            || HttpMethods.IsDelete(context.Request.Method))
-        {
-            // O TestServer pode não fornecer IP remoto; a chave fixa mantém essas requisições na mesma partição.
-            var partitionKey = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-            return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
+    // O limitador global cobre também novas rotas sem exigir atributo por action. A chave leva o tipo
+    // além do IP: com a mesma chave, o primeiro pedido criaria o limite que vale para os dois tipos.
+    // O simultâneo vem primeiro: o middleware tenta sem espera e, recusado, tenta de novo entrando na
+    // fila. Com o limite por minuto na frente, a leitura que espera seria contada duas vezes.
+    options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(context => IsWrite(context.Request)
+            ? RateLimitPartition.GetNoLimiter("write")
+            : RateLimitPartition.GetConcurrencyLimiter(PartitionKey(context), _ => new ConcurrencyLimiterOptions
             {
-                PermitLimit = writesPerMinute,
+                PermitLimit = concurrentReads,
+                QueueLimit = queuedReads,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst
+            })),
+        PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        {
+            var permitLimit = IsWrite(context.Request) ? writesPerMinute : readsPerMinute;
+            return RateLimitPartition.GetFixedWindowLimiter(PartitionKey(context), _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 AutoReplenishment = true
             });
-        }
-
-        return RateLimitPartition.GetNoLimiter("no-limiter");
-    });
+        }));
 
     options.OnRejected = async (context, cancellationToken) =>
     {
@@ -136,7 +166,9 @@ builder.Services.AddRateLimiter(options =>
                 .ToString(CultureInfo.InvariantCulture);
         }
 
-        const string message = "Foram muitas alterações em pouco tempo. Espere um minuto e tente de novo.";
+        var message = IsWrite(context.HttpContext.Request)
+            ? "Foram muitas alterações em pouco tempo. Espere um minuto e tente de novo."
+            : "Foram muitas consultas em pouco tempo. Espere um minuto e tente de novo.";
         await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Error(429, message), cancellationToken);
     };
 });
@@ -197,6 +229,17 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// O filtro nativo trata a lista vazia como "qualquer host", sem avisar: uma variável em branco num
+// Compose desligaria a proteção em silêncio. Quem quer aceitar todos escreve "*".
+// Depois do Build(): o migration bundle executa este arquivo até ali, sem appsettings.json.
+if (allowedHosts.Length == 0)
+{
+    Console.Error.WriteLine(
+        $"Configuração inválida para {allowedHostsConfigurationKey}: informe os nomes aceitos, separados por "
+        + "ponto e vírgula, ou * para aceitar qualquer um.");
+    return 1;
+}
+
 FixedIncome.Infrastructure.DependencyInjection.LogIndexRatesImportStatus(app.Configuration, app.Logger);
 
 // Deve vir antes do rate limiter e dos logs para que ambos usem o IP real do cliente.
@@ -238,11 +281,41 @@ app.MapControllers();
 // (o /health/ready com o PostgreSQL é da F10). Restrito a GET e HEAD: sem isso o MapHealthChecks
 // aceita qualquer verbo.
 app.MapHealthChecks("/health")
-    .WithMetadata(new HttpMethodMetadata(new[] { "GET", "HEAD" }));
+    .WithMetadata(new HttpMethodMetadata(new[] { "GET", "HEAD" }))
+    .DisableRateLimiting();
 
 app.Run();
 
 return 0;
+
+// Leitura é todo método que não é de escrita.
+static bool IsWrite(HttpRequest request) =>
+    HttpMethods.IsPost(request.Method)
+    || HttpMethods.IsPut(request.Method)
+    || HttpMethods.IsPatch(request.Method)
+    || HttpMethods.IsDelete(request.Method);
+
+// O TestServer pode não fornecer IP remoto; a chave fixa mantém essas requisições na mesma partição.
+static string PartitionKey(HttpContext context) =>
+    (IsWrite(context.Request) ? "write:" : "read:") + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+
+// Sem a chave vale o padrão. null é valor inválido, com o motivo já escrito na saída de erro.
+static int? ReadPositiveInt(IConfiguration configuration, string key, int defaultValue)
+{
+    var value = configuration[key];
+    if (value is null)
+    {
+        return defaultValue;
+    }
+
+    if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number > 0)
+    {
+        return number;
+    }
+
+    Console.Error.WriteLine($"Configuração inválida para {key}: informe um inteiro positivo.");
+    return null;
+}
 
 public partial class Program
 {

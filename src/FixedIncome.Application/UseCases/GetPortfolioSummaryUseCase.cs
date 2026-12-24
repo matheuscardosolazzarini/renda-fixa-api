@@ -9,7 +9,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IGetPortfolioSummaryUseCase
 {
-    Task<ApiResponse<PortfolioSummaryResponse>> ExecuteAsync(DateOnly? referenceDate);
+    Task<ApiResponse<PortfolioSummaryResponse>> ExecuteAsync(DateOnly? referenceDate, CancellationToken cancellationToken = default);
 }
 
 public class GetPortfolioSummaryUseCase : IGetPortfolioSummaryUseCase
@@ -28,14 +28,14 @@ public class GetPortfolioSummaryUseCase : IGetPortfolioSummaryUseCase
         _projector = projector;
     }
 
-    public async Task<ApiResponse<PortfolioSummaryResponse>> ExecuteAsync(DateOnly? referenceDate)
+    public async Task<ApiResponse<PortfolioSummaryResponse>> ExecuteAsync(DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
-        var positions = (await _positionRepository.GetAllAsync()).ToList();
+        var positions = (await _positionRepository.GetAllAsync(cancellationToken)).ToList();
 
         // Títulos carregados uma única vez e resolvidos em memória por AssetId: várias
         // posições costumam apontar para o mesmo título, e consultar o repositório dentro
         // do laço de projeção multiplicaria o número de idas ao banco por posição.
-        var assets = (await _assetRepository.GetAllAsync()).ToDictionary(asset => asset.Id);
+        var assets = (await _assetRepository.GetAllAsync(cancellationToken)).ToDictionary(asset => asset.Id);
 
         // Existência dos títulos antes de carregar o mercado: o 404 não pode ser encoberto
         // por um erro de calendário do carregamento.
@@ -57,7 +57,7 @@ public class GetPortfolioSummaryUseCase : IGetPortfolioSummaryUseCase
         // virar 400.
         try
         {
-            projected = await _projector.ProjectAsync(positions, assets, referenceDate);
+            projected = await _projector.ProjectAsync(positions, assets, referenceDate, cancellationToken);
             // RN-07: os totais somam os valores jÃ¡ arredondados das projeÃ§Ãµes individuais.
             summary = PortfolioSummary.Create(projected.Items.Select(p => (p.Projection, p.Asset.Id, p.Asset.AssetType)));
         }

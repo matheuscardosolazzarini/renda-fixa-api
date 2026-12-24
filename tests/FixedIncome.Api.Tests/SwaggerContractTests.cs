@@ -165,7 +165,7 @@ public class SwaggerContractTests(PostgreSqlFixture postgres) : ApiTestBase(post
     }
 
     [Fact]
-    public async Task Swagger_documenta_429_em_todas_as_escritas_e_409_nas_rotas_com_conflito_sem_alterar_leituras()
+    public async Task Swagger_documenta_429_em_todas_as_escritas_e_leituras_e_409_nas_rotas_com_conflito()
     {
         // Arrange
         var response = await Client.GetAsync("/swagger/v1/swagger.json");
@@ -190,8 +190,10 @@ public class SwaggerContractTests(PostgreSqlFixture postgres) : ApiTestBase(post
         Assert.All(writeOperations, operation =>
             Assert.True(operation.Operation.GetProperty("responses").TryGetProperty("429", out _),
                 $"{operation.Method.ToUpperInvariant()} {operation.Path} não documenta 429."));
+        Assert.NotEmpty(getOperations);
         Assert.All(getOperations, operation =>
-            Assert.False(operation.GetProperty("responses").TryGetProperty("429", out _)));
+            Assert.True(operation.GetProperty("responses").TryGetProperty("429", out _),
+                "Uma leitura não documenta 429."));
 
         Assert.True(paths.GetProperty("/api/Assets/{id}").GetProperty("put")
             .GetProperty("responses").TryGetProperty("409", out _));

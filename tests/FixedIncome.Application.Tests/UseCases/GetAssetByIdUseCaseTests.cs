@@ -49,10 +49,10 @@ public class GetAssetByIdUseCaseTests
             _asset = asset;
         }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync() =>
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id) => Task.FromResult(_asset);
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(_asset);
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
 

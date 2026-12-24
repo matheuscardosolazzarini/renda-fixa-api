@@ -363,6 +363,85 @@ public class MarketDataTests
         Assert.Equal("Não há cotação de IPCA publicada para estimar a projeção.", failure?.Detail);
     }
 
+    // Nos casos com a série fora de ordem, a última cotação pela data fica no meio da lista e não é o
+    // maior nem o menor valor: pegar o primeiro item, o último ou um extremo daria outro resultado.
+    [Fact]
+    public void Ultima_cotacao_de_cdi_e_a_do_dia_mais_recente_mesmo_no_meio_da_lista()
+    {
+        // Arrange
+        var market = new MarketData(Calendar,
+        [
+            Cdi("2025-04-03", 0.04m),
+            Cdi("2025-04-07", 0.05m),
+            Cdi("2025-04-04", 0.06m)
+        ], Today);
+
+        // Act
+        var last = market.LastCdi;
+
+        // Assert
+        Assert.Equal((new DateOnly(2025, 4, 7), 0.05m), last);
+    }
+
+    [Fact]
+    public void Ultimo_ipca_publicado_e_o_do_mes_mais_recente_mesmo_no_meio_da_lista()
+    {
+        // Arrange
+        var market = new MarketData(Calendar,
+        [
+            Ipca("2025-02-01", 1.00m),
+            Ipca("2025-03-01", 0.50m),
+            Ipca("2025-01-01", 0.20m)
+        ], Today);
+
+        // Act
+        var last = market.LastPublishedIpca;
+
+        // Assert
+        Assert.Equal((new DateOnly(2025, 3, 1), 0.50m), last);
+    }
+
+    [Fact]
+    public void Ultima_cotacao_de_cdi_com_um_so_item_e_ele_mesmo()
+    {
+        // Arrange
+        var market = new MarketData(Calendar, [Cdi("2025-04-03", 0.04m)], Today);
+
+        // Act
+        var last = market.LastCdi;
+
+        // Assert
+        Assert.Equal((new DateOnly(2025, 4, 3), 0.04m), last);
+    }
+
+    [Fact]
+    public void Ultimo_ipca_publicado_com_um_so_item_e_ele_mesmo()
+    {
+        // Arrange
+        var market = new MarketData(Calendar, [Ipca("2025-02-01", 1.00m)], Today);
+
+        // Act
+        var last = market.LastPublishedIpca;
+
+        // Assert
+        Assert.Equal((new DateOnly(2025, 2, 1), 1.00m), last);
+    }
+
+    [Fact]
+    public void Series_vazias_nao_tem_ultima_cotacao_de_cdi_nem_de_ipca()
+    {
+        // Arrange
+        var market = new MarketData(Calendar, [], Today);
+
+        // Act
+        var lastCdi = market.LastCdi;
+        var lastIpca = market.LastPublishedIpca;
+
+        // Assert
+        Assert.Null(lastCdi);
+        Assert.Null(lastIpca);
+    }
+
     private static List<IndexRate> IpcaSeries(string firstMonth, string values)
     {
         var start = DateOnly.Parse(firstMonth, System.Globalization.CultureInfo.InvariantCulture);

@@ -247,7 +247,7 @@ public class IndexMonthlyVariationIpcaTests
     public void Taxa_extrema_num_item_estoura_com_excecao_de_dominio_e_nao_com_overflow()
     {
         // Arrange: com decimal.MaxValue de variação, o fator do mês não cabe no decimal.
-        var market = Create(Ipca("2026-09-01", decimal.MaxValue));
+        var market = Create(StoredIpca("2026-09-01", decimal.MaxValue));
 
         // Act
         Action act = () => IndexAccumulation.IpcaMonthly(market, D("2026-09-01"), D("2026-09-30"));

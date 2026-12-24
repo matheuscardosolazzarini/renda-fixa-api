@@ -37,6 +37,55 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
             "pedaco", "Transfer-Encoding: chunked\r\n", "80000000\r\n{}\r\n0\r\n\r\n",
             400, "Não conseguimos ler os dados enviados. Confira e tente de novo.");
 
+    [Fact]
+    public async Task Corpo_de_16384_bytes_com_tamanho_declarado_e_lido() =>
+        await AssertReadAsync("no-limite", "Content-Length: 16384\r\n", BodyWith(16_384));
+
+    [Fact]
+    public async Task Corpo_de_16385_bytes_com_tamanho_declarado_da_413() =>
+        await AssertRejectedAsync(
+            "um-acima", "Content-Length: 16385\r\n", string.Empty,
+            413, "Os dados enviados são grandes demais.");
+
+    // Em chunked o Kestrel conta também a marcação dos pedaços, então o corpo útil aceito é menor.
+    [Fact]
+    public async Task Corpo_de_16370_bytes_num_pedaco_so_e_lido() =>
+        await AssertReadAsync(
+            "pedaco-cabe", "Transfer-Encoding: chunked\r\n", $"3FF2\r\n{BodyWith(16_370)}\r\n0\r\n\r\n");
+
+    [Fact]
+    public async Task Corpo_de_16384_bytes_num_pedaco_so_da_413() =>
+        await AssertRejectedAsync(
+            "pedaco-estoura", "Transfer-Encoding: chunked\r\n", $"4000\r\n{BodyWith(16_384)}\r\n0\r\n\r\n",
+            413, "Os dados enviados são grandes demais.");
+
+    // JSON com o tamanho pedido e sem os campos obrigatórios: recusado com 400 antes do banco.
+    private static string BodyWith(int bytes)
+    {
+        const string start = "{\"name\":\"";
+        const string end = "\"}";
+
+        return start + new string('a', bytes - start.Length - end.Length) + end;
+    }
+
+    private async Task AssertReadAsync(string testCase, string lengthHeader, string body)
+    {
+        // Arrange
+        var path = $"/api/assets?caso={testCase}";
+        var request = $"POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
+            + $"{lengthHeader}Connection: close\r\n\r\n{body}";
+        var logStart = api.LogLength;
+
+        // Act
+        var (status, responseBody) = await SendRawAsync(api.Port, request);
+        var log = await api.WaitForLogAsync($@"Request finished .*caso={testCase} ", logStart);
+
+        // Assert
+        Assert.Equal(400, status);
+        Assert.Contains("\"statusCode\":400,", responseBody);
+        Assert.DoesNotContain("fail:", log);
+    }
+
     private async Task AssertRejectedAsync(
         string testCase, string lengthHeader, string body, int expectedStatus, string expectedMessage)
     {
@@ -112,7 +161,7 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
         }
     }
 
-    public sealed class ApiProcess : IAsyncLifetime
+    public class ApiProcess : IAsyncLifetime
     {
         private readonly StringBuilder _output = new();
         private Process? _process;
@@ -132,9 +181,6 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
             };
             startInfo.ArgumentList.Add(Path.Combine(apiDirectory, "FixedIncome.Api.dll"));
             startInfo.ArgumentList.Add("--IndexRatesImport:Enabled=false");
-            // O "Request finished" do hosting marca que o log do pedido já saiu por inteiro.
-            startInfo.ArgumentList.Add("--Logging:LogLevel:Default=Information");
-            startInfo.ArgumentList.Add("--Logging:LogLevel:Microsoft.AspNetCore=Information");
 
             startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
             startInfo.Environment["DOTNET_ENVIRONMENT"] = "Production";
@@ -142,6 +188,7 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
             // O corpo é recusado antes de qualquer acesso ao banco.
             startInfo.Environment["ConnectionStrings__DefaultConnection"] =
                 "Host=sem-banco;Database=teste;Username=teste;Password=teste";
+            Configure(startInfo);
 
             _process = new Process { StartInfo = startInfo };
             _process.OutputDataReceived += (_, e) => Append(e.Data);
@@ -162,6 +209,13 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
                 await DisposeAsync();
                 throw;
             }
+        }
+
+        protected virtual void Configure(ProcessStartInfo startInfo)
+        {
+            // O "Request finished" do hosting marca que o log do pedido já saiu por inteiro.
+            startInfo.ArgumentList.Add("--Logging:LogLevel:Default=Information");
+            startInfo.ArgumentList.Add("--Logging:LogLevel:Microsoft.AspNetCore=Information");
         }
 
         public int LogLength

@@ -8,7 +8,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IGetPositionProjectionUseCase
 {
-    Task<ApiResponse<PositionProjectionResponse>> ExecuteAsync(Guid positionId, DateOnly? referenceDate);
+    Task<ApiResponse<PositionProjectionResponse>> ExecuteAsync(Guid positionId, DateOnly? referenceDate, CancellationToken cancellationToken = default);
 }
 
 public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
@@ -30,9 +30,9 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
         _timeProvider = timeProvider;
     }
 
-    public async Task<ApiResponse<PositionProjectionResponse>> ExecuteAsync(Guid positionId, DateOnly? referenceDate)
+    public async Task<ApiResponse<PositionProjectionResponse>> ExecuteAsync(Guid positionId, DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
-        var position = await _positionRepository.GetByIdAsync(positionId);
+        var position = await _positionRepository.GetByIdAsync(positionId, cancellationToken);
 
         if (position is null)
         {
@@ -40,7 +40,7 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
                 "Não encontramos este depósito.", $"Posição com id {positionId} não encontrada.");
         }
 
-        var asset = await _assetRepository.GetByIdAsync(position.AssetId);
+        var asset = await _assetRepository.GetByIdAsync(position.AssetId, cancellationToken);
 
         if (asset is null)
         {
@@ -61,7 +61,7 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
             }
             else
             {
-                var (defaultDate, fromCdi) = await ResolveDefaultReferenceDateAsync();
+                var (defaultDate, fromCdi) = await ResolveDefaultReferenceDateAsync(cancellationToken);
                 date = defaultDate;
 
                 // B-03: a data padrão não foi escolhida pelo usuário, então o erro precisa dizer
@@ -82,7 +82,7 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
                 }
             }
 
-            var market = await _marketDataLoader.LoadAsync(position.ApplicationDate, date);
+            var market = await _marketDataLoader.LoadAsync(position.ApplicationDate, date, cancellationToken);
             var projection = position.Project(asset, date, market);
 
             var response = PositionProjectionResponse.FromProjection(
@@ -105,9 +105,9 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
     // Mesma regra do resumo da carteira (achado I2): sem data, vale o dia útil seguinte à última
     // cotação de CDI importada; sem nenhuma cotação, a data de hoje em Brasília (R-01), nunca a
     // data UTC, que entre 21h e 24h já é a do dia seguinte.
-    private async Task<(DateOnly Date, bool FromCdi)> ResolveDefaultReferenceDateAsync()
+    private async Task<(DateOnly Date, bool FromCdi)> ResolveDefaultReferenceDateAsync(CancellationToken cancellationToken)
     {
-        var fromCdi = await _marketDataLoader.GetDefaultReferenceDateAsync();
+        var fromCdi = await _marketDataLoader.GetDefaultReferenceDateAsync(cancellationToken);
 
         return fromCdi is not null
             ? (fromCdi.Value, true)
