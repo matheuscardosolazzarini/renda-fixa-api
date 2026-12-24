@@ -2,14 +2,18 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
 using FixedIncome.Application;
+using FixedIncome.Application.Common;
+using FixedIncome.Application.DTOs;
 using FixedIncome.Application.Providers;
 using FixedIncome.Application.UseCases;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
+using FixedIncome.Domain.ValueObjects;
 using FixedIncome.Infrastructure.Context;
 using FixedIncome.Infrastructure.Jobs;
 using FixedIncome.Infrastructure.Providers;
@@ -129,6 +133,9 @@ public class IndexRatesImportIntegrationTests : IDisposable
         // Arrange
         // Última cotação gravada: quinta 17/04/2025. Depois vêm Paixão (sex 18/04), sábado, domingo e
         // Tiradentes (seg 21/04): o próximo dia útil é terça 22/04, não o dia seguinte (18/04).
+        // As séries vão sem buraco até a última cotação, para que só a busca incremental tenha o que pedir.
+        var earlierCdi = await SeedSeriesAsync(IndexType.Cdi, new DateOnly(2025, 4, 16));
+        await SeedSeriesAsync(IndexType.Ipca, new DateOnly(2025, 3, 1));
         await SeedAsync(
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.055133m),
             new IndexRate(IndexType.Ipca, new DateOnly(2025, 4, 1), 0.43m));
@@ -146,12 +153,12 @@ public class IndexRatesImportIntegrationTests : IDisposable
             stub.RequestedPaths);
         Assert.Equal(2, response.Data!.CdiImported);
         Assert.Equal(
-            new[]
+            earlierCdi.Concat(new[]
             {
                 (new DateOnly(2025, 4, 17), 0.055133m),
                 (new DateOnly(2025, 4, 22), 0.055134m),
                 (new DateOnly(2025, 4, 23), 0.055135m),
-            },
+            }),
             await ReadRatesAsync(IndexType.Cdi));
     }
 
@@ -178,6 +185,51 @@ public class IndexRatesImportIntegrationTests : IDisposable
                 (new DateOnly(2025, 4, 22), 0.055134m),
             },
             await ReadRatesAsync(IndexType.Cdi));
+    }
+
+    [Fact]
+    public async Task Cotacao_fora_da_faixa_na_resposta_do_sgs_falha_a_serie_sem_gravar_nada_e_importa_a_outra()
+    {
+        // Arrange
+        // Só a cotação de 17/04 passa do máximo do CDI: as outras da mesma resposta também não são gravadas.
+        var stub = new SgsHandlerStub(
+            cdi: [("16/04/2025", "0.055132"), ("17/04/2025", "5.000001"), ("22/04/2025", "0.055134")],
+            ipca: [("01/03/2025", "0.56"), ("01/04/2025", "0.43")]);
+
+        // Act
+        var response = await CreateUseCase(stub).ExecuteAsync();
+
+        // Assert
+        Assert.Equal(500, response.StatusCode);
+        Assert.Equal("Falha ao importar as cotações de Cdi.", response.Message);
+        Assert.Empty(await ReadRatesAsync(IndexType.Cdi));
+        Assert.Equal(
+            new[]
+            {
+                (new DateOnly(2025, 3, 1), 0.56m),
+                (new DateOnly(2025, 4, 1), 0.43m),
+            },
+            await ReadRatesAsync(IndexType.Ipca));
+    }
+
+    [Fact]
+    public async Task Valor_fora_da_faixa_registra_a_serie_a_data_e_o_valor_recusados_no_log()
+    {
+        // Arrange
+        var stub = new SgsHandlerStub(
+            cdi: [("16/04/2025", "0.055132"), ("17/04/2025", "5.000001"), ("22/04/2025", "0.055134")],
+            ipca: []);
+        var log = new LogCapture();
+        using var loggerFactory = LoggerFactory.Create(logging => logging.AddProvider(log));
+        var useCase = CreateUseCase(stub, logger: loggerFactory.CreateLogger<ImportIndexRatesUseCase>());
+
+        // Act
+        await useCase.ExecuteAsync();
+
+        // Assert
+        var failure = Assert.Single(log.Failures);
+        Assert.Equal("Falha ao importar as cotações de Cdi.", failure.Message);
+        Assert.Contains("Cotação recusada de Cdi para 2025-04-17: 5.000001.", failure.Exception?.ToString());
     }
 
     [Fact]
@@ -244,6 +296,8 @@ public class IndexRatesImportIntegrationTests : IDisposable
         // a busca recomeçaria em 01/05, depois de hoje, e por isso não existe. No mercado, o IPCA de abril
         // só sai em maio; aqui a data serve apenas de massa.
         // O CDI está atrasado um dia (29/04), então a requisição de CDI existe e a de IPCA não.
+        // O IPCA vai sem buraco, para não haver lacuna a pedir.
+        var earlierIpca = await SeedSeriesAsync(IndexType.Ipca, new DateOnly(2025, 3, 1));
         await SeedAsync(
             new IndexRate(IndexType.Ipca, new DateOnly(2025, 4, 1), 0.43m),
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 29), 0.055133m));
@@ -260,7 +314,7 @@ public class IndexRatesImportIntegrationTests : IDisposable
         Assert.DoesNotContain(stub.RequestedPaths, p => p.Contains("bcdata.sgs.433"));
         Assert.Contains(stub.RequestedPaths, p => p.Contains("bcdata.sgs.12"));
         Assert.Equal(
-            new[] { (new DateOnly(2025, 4, 1), 0.43m) },
+            earlierIpca.Append((new DateOnly(2025, 4, 1), 0.43m)),
             await ReadRatesAsync(IndexType.Ipca));
     }
 
@@ -368,6 +422,99 @@ public class IndexRatesImportIntegrationTests : IDisposable
             await ReadRatesAsync(IndexType.Cdi));
     }
 
+    [Fact]
+    public async Task Lacuna_preenchida_faz_a_projecao_que_dava_400_passar_a_200()
+    {
+        // Arrange
+        // CDB a 100% do CDI depositado em 01/04/2025: atravessa os dias 08 e 09/04, que faltam na série.
+        var ids = await SeedScenarioWithGapsAsync();
+        var stub = GapStub();
+        await using var provider = BuildProvider(stub);
+        var before = await ProjectAsync(provider, ids.CdiAcrossGap, new DateOnly(2025, 4, 30));
+
+        // Act
+        var import = await ImportAsync(provider);
+
+        // Assert
+        var after = await ProjectAsync(provider, ids.CdiAcrossGap, new DateOnly(2025, 4, 30));
+        Assert.Equal(400, before.StatusCode);
+        Assert.Equal(200, import.StatusCode);
+        Assert.Equal(2, import.Data!.CdiImported);
+        Assert.Equal(1, import.Data.IpcaImported);
+        Assert.Equal(200, after.StatusCode);
+        // 19 dias úteis de 01/04 a 29/04: 17 a 0,05% ao dia e os 2 recuperados a 0,07%.
+        // 1,0005^17 x 1,0007^2 = 1,00994653; 10.000 x 1,00994653 = 10.099,47.
+        Assert.Equal(19, after.Data!.BusinessDays);
+        Assert.Equal(10_099.47m, after.Data.GrossAmount);
+        Assert.False(after.Data.IsProjected);
+        Assert.Equal(
+            new[]
+            {
+                "/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=29/04/2025&dataFinal=30/04/2025",
+                "/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=08/04/2025&dataFinal=09/04/2025",
+                "/dados/serie/bcdata.sgs.433/dados?formato=json&dataInicial=01/04/2025&dataFinal=30/04/2025",
+                "/dados/serie/bcdata.sgs.433/dados?formato=json&dataInicial=31/12/2023&dataFinal=01/01/2024",
+            },
+            stub.RequestedPaths);
+    }
+
+    [Fact]
+    public async Task Preenchimento_nao_muda_a_data_padrao_nem_as_projecoes_que_nao_dependiam_da_lacuna()
+    {
+        // Arrange
+        // O depósito em CDI de 14/04 começa depois da lacuna, e o IPCA que falta (01/2024) é anterior aos 12 meses
+        // que o IPCA+ usa para projetar abril de 2025.
+        var ids = await SeedScenarioWithGapsAsync();
+        await using var provider = BuildProvider(GapStub());
+        var cdiBefore = await ProjectAsync(provider, ids.CdiAfterGap, referenceDate: null);
+        var ipcaBefore = await ProjectAsync(provider, ids.Ipca, referenceDate: null);
+
+        // Act
+        var import = await ImportAsync(provider);
+
+        // Assert
+        var cdiAfter = await ProjectAsync(provider, ids.CdiAfterGap, referenceDate: null);
+        var ipcaAfter = await ProjectAsync(provider, ids.Ipca, referenceDate: null);
+        Assert.Equal(2, import.Data!.CdiImported);
+        Assert.Equal(1, import.Data.IpcaImported);
+        Assert.Equal(200, cdiBefore.StatusCode);
+        Assert.Equal(200, ipcaBefore.StatusCode);
+        Assert.Equal(new DateOnly(2025, 4, 30), cdiBefore.Data!.ReferenceDate);
+        Assert.True(ipcaBefore.Data!.IsProjected);
+        Assert.Equal(cdiBefore.Data, cdiAfter.Data);
+        Assert.Equal(ipcaBefore.Data, ipcaAfter.Data);
+    }
+
+    [Fact]
+    public async Task Banco_inalcancavel_durante_a_importacao_registra_erro_com_a_excecao_nas_duas_series()
+    {
+        // Arrange: a porta é liberada logo depois de reservada, e ninguém responde nela.
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        var log = new LogCapture();
+        var services = new ServiceCollection();
+        services.AddLogging(logging => logging.AddProvider(log));
+        services.AddSingleton<TimeProvider>(new FixedTimeProvider(UtcNow));
+        services.AddApplication();
+        services.AddInfrastructure(
+            $"Host=127.0.0.1;Port={port};Database=fixedincome;Username=fixedincome;Password=fixedincome");
+        services.AddHttpClient<IIndexRateProvider, SgsIndexRateProvider>()
+            .ConfigurePrimaryHttpMessageHandler(() => new SgsHandlerStub(cdi: [], ipca: []));
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+
+        // Act
+        var response = await ImportAsync(provider);
+
+        // Assert
+        Assert.Equal(500, response.StatusCode);
+        var cdi = Assert.Single(log.Failures, failure => failure.Message == "Falha ao importar as cotações de Cdi.");
+        var ipca = Assert.Single(log.Failures, failure => failure.Message == "Falha ao importar as cotações de Ipca.");
+        Assert.Contains("Npgsql.NpgsqlException", cdi.Exception?.ToString());
+        Assert.Contains("Npgsql.NpgsqlException", ipca.Exception?.ToString());
+    }
+
     public void Dispose()
     {
         foreach (var disposable in _disposables)
@@ -388,7 +535,8 @@ public class IndexRatesImportIntegrationTests : IDisposable
     }
 
     // Caso de uso real sobre um contexto só dele, diferente dos usados para gravar e ler no teste.
-    private ImportIndexRatesUseCase CreateUseCase(SgsHandlerStub stub, DateTimeOffset? utcNow = null)
+    private ImportIndexRatesUseCase CreateUseCase(
+        SgsHandlerStub stub, DateTimeOffset? utcNow = null, ILogger<ImportIndexRatesUseCase>? logger = null)
     {
         var context = NewContext();
         var client = new HttpClient(stub) { BaseAddress = SgsIndexRateProvider.BaseAddress };
@@ -399,7 +547,93 @@ public class IndexRatesImportIntegrationTests : IDisposable
             new IndexRateRepository(context),
             new HolidayRepository(context),
             new FixedTimeProvider(utcNow ?? UtcNow),
-            NullLogger<ImportIndexRatesUseCase>.Instance);
+            logger ?? NullLogger<ImportIndexRatesUseCase>.Instance);
+    }
+
+    // Cotações de todos os dias úteis (CDI, pelos feriados do banco) ou de todos os meses (IPCA) desde o início
+    // da série até last, menos as datas de missing. Devolve o que gravou, em ordem de data.
+    private async Task<List<(DateOnly Date, decimal Value)>> SeedSeriesAsync(
+        IndexType type, DateOnly last, params DateOnly[] missing)
+    {
+        var dates = new List<DateOnly>();
+
+        if (type == IndexType.Cdi)
+        {
+            var calendar = new BusinessDayCalendar(await new HolidayRepository(NewContext()).GetAllAsync());
+            dates.AddRange(calendar.BusinessDaysBetween(IndexRate.SeriesStart, last.AddDays(1)));
+        }
+        else
+        {
+            for (var month = IndexRate.SeriesStart; month <= last; month = month.AddMonths(1))
+            {
+                dates.Add(month);
+            }
+        }
+
+        var value = type == IndexType.Cdi ? 0.05m : 0.43m;
+        var seeded = dates.Except(missing).Select(date => (Date: date, Value: value)).ToList();
+        await SeedAsync(seeded.Select(r => new IndexRate(type, r.Date, r.Value)).ToArray());
+
+        return seeded;
+    }
+
+    // Séries até 29/04/2025 (CDI) e 01/03/2025 (IPCA), sem 08 e 09/04/2025 no CDI e sem 01/2024 no IPCA.
+    private async Task<(Guid CdiAcrossGap, Guid CdiAfterGap, Guid Ipca)> SeedScenarioWithGapsAsync()
+    {
+        await SeedSeriesAsync(
+            IndexType.Cdi, new DateOnly(2025, 4, 29), new DateOnly(2025, 4, 8), new DateOnly(2025, 4, 9));
+        await SeedSeriesAsync(IndexType.Ipca, new DateOnly(2025, 3, 1), new DateOnly(2024, 1, 1));
+
+        var cdb = new FixedIncomeAsset("CDB CDI", "Banco", AssetType.Cdb, IndexType.Cdi, 100m,
+            new DateOnly(2025, 4, 1), new DateOnly(2027, 4, 1));
+        var ipca = new FixedIncomeAsset("CDB IPCA", "Banco", AssetType.Cdb, IndexType.Ipca, 6m,
+            new DateOnly(2025, 4, 1), new DateOnly(2027, 4, 1));
+        var across = new Position(cdb, 10_000m, new DateOnly(2025, 4, 1));
+        var after = new Position(cdb, 10_000m, new DateOnly(2025, 4, 14));
+        var ipcaPosition = new Position(ipca, 10_000m, new DateOnly(2025, 4, 1));
+
+        await using var context = new FixedIncomeDbContext(_options);
+        context.AddRange(cdb, ipca, across, after, ipcaPosition);
+        await context.SaveChangesAsync();
+
+        return (across.Id, after.Id, ipcaPosition.Id);
+    }
+
+    // Valores diferentes dos já gravados (0,05 e 0,43): se uma cotação recuperada passasse a valer como a
+    // última ou entrasse na janela de 12 meses, as projeções que não dependiam da lacuna mudariam.
+    private static SgsHandlerStub GapStub() => new(
+        cdi: [("08/04/2025", "0.07"), ("09/04/2025", "0.07")],
+        ipca: [("01/01/2024", "0.99")]);
+
+    // Aplicação e infraestrutura como em produção, com o Banco Central simulado e o relógio fixo.
+    private ServiceProvider BuildProvider(SgsHandlerStub stub)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        // Antes do AddApplication, que registra o relógio de produção com TryAdd.
+        services.AddSingleton<TimeProvider>(new FixedTimeProvider(UtcNow));
+        services.AddApplication();
+        services.AddInfrastructure(_connectionString);
+        services.AddHttpClient<IIndexRateProvider, SgsIndexRateProvider>()
+            .ConfigurePrimaryHttpMessageHandler(() => stub);
+
+        return services.BuildServiceProvider(validateScopes: true);
+    }
+
+    private static async Task<ApiResponse<ImportIndexRatesResponse>> ImportAsync(ServiceProvider provider)
+    {
+        await using var scope = provider.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<IImportIndexRatesUseCase>().ExecuteAsync();
+    }
+
+    private static async Task<ApiResponse<PositionProjectionResponse>> ProjectAsync(
+        ServiceProvider provider, Guid positionId, DateOnly? referenceDate)
+    {
+        await using var scope = provider.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<IGetPositionProjectionUseCase>()
+            .ExecuteAsync(positionId, referenceDate);
     }
 
     private async Task SeedAsync(params IndexRate[] rates)
@@ -452,9 +686,11 @@ public class IndexRatesImportIntegrationTests : IDisposable
 
     private sealed class LogCapture : ILoggerProvider, ILogger
     {
-        private readonly ConcurrentQueue<string> _errors = new();
+        private readonly ConcurrentQueue<(string Message, Exception? Exception)> _failures = new();
 
-        public IReadOnlyCollection<string> Errors => _errors.ToArray();
+        public IReadOnlyCollection<(string Message, Exception? Exception)> Failures => _failures.ToArray();
+
+        public IReadOnlyCollection<string> Errors => _failures.Select(failure => failure.Message).ToArray();
 
         public ILogger CreateLogger(string categoryName) => this;
 
@@ -467,7 +703,7 @@ public class IndexRatesImportIntegrationTests : IDisposable
         {
             if (logLevel == LogLevel.Error)
             {
-                _errors.Enqueue(formatter(state, exception));
+                _failures.Enqueue((formatter(state, exception), exception));
             }
         }
 

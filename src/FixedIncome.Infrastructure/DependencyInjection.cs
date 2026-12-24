@@ -5,6 +5,7 @@ using FixedIncome.Infrastructure.Jobs;
 using FixedIncome.Infrastructure.Providers;
 using FixedIncome.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -17,7 +18,12 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, string connectionString, Uri? sgsBaseAddress = null)
     {
-        services.AddDbContext<FixedIncomeDbContext>(options => options.UseNpgsql(connectionString));
+        // O EF Core 8 não distingue a abertura de conexão cancelada pelo cliente de uma falha, e registraria as
+        // duas como erro. A falha de verdade continua no log como erro, com a exceção inteira, pelo middleware de
+        // exceções e pela importação.
+        services.AddDbContext<FixedIncomeDbContext>(options => options
+            .UseNpgsql(connectionString)
+            .ConfigureWarnings(warnings => warnings.Log((RelationalEventId.ConnectionError, LogLevel.Information))));
 
         services.AddScoped<IFixedIncomeAssetRepository, FixedIncomeAssetRepository>();
         services.AddScoped<IPositionRepository, PositionRepository>();

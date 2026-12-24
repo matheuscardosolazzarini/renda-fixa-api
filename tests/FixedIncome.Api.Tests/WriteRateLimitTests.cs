@@ -76,22 +76,25 @@ public class WriteRateLimitTests(PostgreSqlFixture postgres) : ApiTestBase(postg
     }
 
     [Fact]
-    public async Task Leitura_e_health_nao_sao_limitados()
+    public async Task Leitura_nao_gasta_o_limite_de_escritas()
     {
-        // Arrange
-        var assetResponses = new List<HttpResponseMessage>();
-        var healthResponses = new List<HttpResponseMessage>();
-
-        // Act
+        // Arrange: a primeira requisição é de leitura.
         for (var index = 0; index < 35; index++)
         {
-            assetResponses.Add(await Client.GetAsync("/api/assets"));
-            healthResponses.Add(await Client.GetAsync("/health"));
+            Assert.Equal(HttpStatusCode.OK, (await Client.GetAsync("/api/assets")).StatusCode);
+        }
+
+        // Act
+        var writes = new List<HttpStatusCode>();
+        for (var index = 0; index < 31; index++)
+        {
+            writes.Add((await Client.PostAsJsonAsync(
+                "/api/assets", WriteRateLimitTestRequests.CreateAssetRequest())).StatusCode);
         }
 
         // Assert
-        Assert.All(assetResponses, response => Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode));
-        Assert.All(healthResponses, response => Assert.NotEqual(HttpStatusCode.TooManyRequests, response.StatusCode));
+        Assert.All(writes.Take(30), status => Assert.Equal(HttpStatusCode.Created, status));
+        Assert.Equal(HttpStatusCode.TooManyRequests, writes[30]);
     }
 
 }
@@ -258,7 +261,13 @@ public class InvalidRateLimitStartupTests
     [InlineData("0", "RateLimiting:WritesPerMinute")]
     [InlineData("-1", "RateLimiting:WritesPerMinute")]
     [InlineData("abc", "RateLimiting:WritesPerMinute")]
+    [InlineData("0", "RateLimiting:ReadsPerMinute")]
+    [InlineData("-1", "RateLimiting:ReadsPerMinute")]
+    [InlineData("abc", "RateLimiting:ReadsPerMinute")]
     [InlineData("invalid-cidr", "ForwardedHeaders:KnownNetworks")]
+    [InlineData("0", "Portfolio:MaxPositions")]
+    [InlineData("-1", "Portfolio:MaxPositions")]
+    [InlineData("abc", "Portfolio:MaxPositions")]
     public async Task Configuracao_invalida_impede_a_partida_com_exit_code_1(string value, string expectedKey)
     {
         // Arrange
@@ -277,16 +286,12 @@ public class InvalidRateLimitStartupTests
         startInfo.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
         startInfo.Environment["ConnectionStrings__DefaultConnection"] = "Host=127.0.0.1;Database=test;Username=test;Password=test";
         startInfo.Environment.Remove("RateLimiting__WritesPerMinute");
+        startInfo.Environment.Remove("RateLimiting__ReadsPerMinute");
         startInfo.Environment.Remove("ForwardedHeaders__KnownNetworks__0");
-        if (expectedKey == "RateLimiting:WritesPerMinute")
-        {
-            startInfo.Environment["RateLimiting__WritesPerMinute"] = value;
-        }
-        else
-        {
-            startInfo.Environment["ForwardedHeaders__KnownNetworks__0"] = value;
-        }
-
+        startInfo.Environment.Remove("Portfolio__MaxPositions");
+        // KnownNetworks é uma lista: a variável leva o índice do item.
+        var index = expectedKey == "ForwardedHeaders:KnownNetworks" ? "__0" : string.Empty;
+        startInfo.Environment[expectedKey.Replace(":", "__") + index] = value;
         using var process = new Process { StartInfo = startInfo };
 
         // Act

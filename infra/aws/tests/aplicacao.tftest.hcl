@@ -218,6 +218,14 @@ run "api_roda_em_producao_na_porta_8080" {
   assert {
     condition = length([
       for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment :
+      e if e.name == "AllowedHosts" && e.value == "*"
+    ]) == 1
+    error_message = "a API deve aceitar qualquer Host na AWS: o health check do ALB usa o IP da tarefa"
+  }
+
+  assert {
+    condition = length([
+      for e in jsondecode(aws_ecs_task_definition.api.container_definitions)[0].environment :
       e if e.name == "ForwardedHeaders__KnownNetworks__0" && e.value == "10.20.0.0/16"
     ]) == 1
     error_message = "a API deve confiar no CIDR da VPC para forwarded headers"

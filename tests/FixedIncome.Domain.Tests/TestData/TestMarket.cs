@@ -1,3 +1,4 @@
+using System.Reflection;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
 using FixedIncome.Domain.ValueObjects;
@@ -27,4 +28,21 @@ public static class TestMarket
     public static IndexRate Cdi(string date, decimal value) => new(IndexType.Cdi, DateOnly.Parse(date), value);
 
     public static IndexRate Ipca(string month, decimal value) => new(IndexType.Ipca, DateOnly.Parse(month), value);
+
+    // Cotação como o EF a lê, sem o construtor público e a faixa plausível dele: serve para provar que o
+    // cálculo continua protegido contra estouro com um dado já gravado.
+    public static IndexRate StoredCdi(string date, decimal value) => Materialize(IndexType.Cdi, date, value);
+
+    public static IndexRate StoredIpca(string month, decimal value) => Materialize(IndexType.Ipca, month, value);
+
+    private static IndexRate Materialize(IndexType indexType, string date, decimal value)
+    {
+        var constructor = typeof(IndexRate).GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic, binder: null, Type.EmptyTypes, modifiers: null)!;
+        var rate = (IndexRate)constructor.Invoke(null);
+        typeof(IndexRate).GetProperty(nameof(IndexRate.IndexType))!.SetValue(rate, indexType);
+        typeof(IndexRate).GetProperty(nameof(IndexRate.ReferenceDate))!.SetValue(rate, DateOnly.Parse(date));
+        typeof(IndexRate).GetProperty(nameof(IndexRate.Value))!.SetValue(rate, value);
+        return rate;
+    }
 }

@@ -135,19 +135,19 @@ As demais estão em [docs/API.md](docs/API.md#decisões-de-implementação).
 
 ## Qualidade em números
 
-Medição de 22/12/2026, na F16.
+Medição de 23/12/2026, na F17.
 
 | Camada | Testes | Linha | Ramo |
 |---|---|---|---|
-| Domain | 813 | 98,2% | 100% |
-| Application | 229 | 95,5% | 98,3% |
-| Infrastructure | 193 | 99,2% | 98,5% |
-| Api | 434 | 99,7% | 96,5% |
+| Domain | 836 | 98,6% | 100% |
+| Application | 264 | 96,0% | 97,3% |
+| Infrastructure | 231 | 97,4% | 97,6% |
+| Api | 488 | 99,6% | 97,1% |
 | Architecture | 8 | não se aplica | não se aplica |
-| **Total** | **1677** | | |
+| **Total** | **1827** | | |
 
-- **Mutation score do Domain: 96,22%**, com 23 mutantes sobreviventes
-  ([validação da F16](docs/VALIDACAO-F16.md)). O Stryker.NET altera o código e confere se algum teste falha;
+- **Mutation score do Domain: 96,28%**, com 23 mutantes sobreviventes
+  ([validação da F17](docs/VALIDACAO-F17.md)). O Stryker.NET altera o código e confere se algum teste falha;
   abaixo de 80%, o comando reprova.
 - Os testes de repositório e os de ponta a ponta rodam contra um PostgreSQL 16 real, com Testcontainers.
 - A cada merge na `main` que muda o código, a imagem só vira `latest` depois de um smoke test com banco

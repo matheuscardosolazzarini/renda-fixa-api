@@ -4,5 +4,5 @@ namespace FixedIncome.Application.Repositories;
 
 public interface IHolidayRepository
 {
-    Task<IEnumerable<Holiday>> GetAllAsync();
+    Task<IEnumerable<Holiday>> GetAllAsync(CancellationToken cancellationToken = default);
 }

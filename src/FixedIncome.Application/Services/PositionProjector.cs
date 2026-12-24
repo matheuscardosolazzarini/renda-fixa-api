@@ -22,7 +22,8 @@ public class PositionProjector
     // títulos vem antes do carregamento de mercado, para o 404 não ser encoberto por erro de
     // calendário. Falhas de domínio (calendário, cotação ausente) saem como DomainException.
     public async Task<ProjectionResult> ProjectAsync(
-        IEnumerable<Position> positions, IReadOnlyDictionary<Guid, FixedIncomeAsset> assets, DateOnly? referenceDate)
+        IEnumerable<Position> positions, IReadOnlyDictionary<Guid, FixedIncomeAsset> assets, DateOnly? referenceDate,
+        CancellationToken cancellationToken = default)
     {
         var included = positions.ToList();
 
@@ -36,7 +37,7 @@ public class PositionProjector
 
         // Data do resultado: a informada, ou a padrão resolvida uma única vez, inclusive sem aportes
         // (o campo nunca é nulo).
-        var resolvedDate = referenceDate ?? await ResolveDefaultReferenceDateAsync();
+        var resolvedDate = referenceDate ?? await ResolveDefaultReferenceDateAsync(cancellationToken);
 
         var items = new List<ProjectedPosition>();
 
@@ -52,10 +53,11 @@ public class PositionProjector
 
             // Um único carregamento cobre todas as posições, do aporte mais antigo à maior data.
             var market = await _marketDataLoader.LoadAsync(
-                included.Min(p => p.ApplicationDate), included.Max(DateFor));
+                included.Min(p => p.ApplicationDate), included.Max(DateFor), cancellationToken);
 
             foreach (var position in included)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var asset = assets[position.AssetId];
 
                 try
@@ -87,9 +89,9 @@ public class PositionProjector
     // mercado a seguir: usa-se a data de hoje em Brasília (R-01, nunca a data UTC, que entre 21h e
     // 24h já é a do dia seguinte), via fuso do TimeProvider, e posições em CDI falham com a
     // primeira data sem cotação (RN-09), enquanto as pré-fixadas e IPCA+ seguem calculando.
-    private async Task<DateOnly> ResolveDefaultReferenceDateAsync()
+    private async Task<DateOnly> ResolveDefaultReferenceDateAsync(CancellationToken cancellationToken)
     {
-        return await _marketDataLoader.GetDefaultReferenceDateAsync()
+        return await _marketDataLoader.GetDefaultReferenceDateAsync(cancellationToken)
             ?? DateOnly.FromDateTime(_timeProvider.GetLocalNow().DateTime);
     }
 }

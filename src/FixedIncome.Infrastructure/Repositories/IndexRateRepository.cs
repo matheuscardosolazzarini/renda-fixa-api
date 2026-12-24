@@ -26,13 +26,13 @@ public class IndexRateRepository : IIndexRateRepository
         _context = context;
     }
 
-    public async Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to)
+    public async Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
     {
         return await _context.IndexRates
             .AsNoTracking()
             .Where(r => r.IndexType == indexType && r.ReferenceDate >= from && r.ReferenceDate <= to)
             .OrderBy(r => r.ReferenceDate)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<IndexRate?> GetLastBeforeAsync(IndexType indexType, DateOnly date)
@@ -44,12 +44,12 @@ public class IndexRateRepository : IIndexRateRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType)
+    public async Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType, CancellationToken cancellationToken = default)
     {
         return await _context.IndexRates
             .Where(r => r.IndexType == indexType)
             .Select(r => (DateOnly?)r.ReferenceDate)
-            .MaxAsync();
+            .MaxAsync(cancellationToken);
     }
 
     public async Task UpsertAsync(IEnumerable<IndexRate> rates)

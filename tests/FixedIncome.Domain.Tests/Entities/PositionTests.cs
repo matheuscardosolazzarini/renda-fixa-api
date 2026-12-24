@@ -18,7 +18,7 @@ public class PositionTests
         var applicationDate = new DateOnly(2020, 1, 2);
         var referenceDate = DataComDiasUteis(calendar, applicationDate, 42);
         var rates = calendar.BusinessDaysBetween(applicationDate, referenceDate)
-            .Select(day => TestMarket.Cdi(day.ToString("yyyy-MM-dd"), 20m)).ToArray();
+            .Select(day => TestMarket.StoredCdi(day.ToString("yyyy-MM-dd"), 20m)).ToArray();
         var market = TestMarket.Create(rates);
         var asset = MaterializarAsset(AssetType.Lca, IndexType.Cdi, 500m);
         var position = new Position(asset, 1m, applicationDate);
@@ -38,7 +38,7 @@ public class PositionTests
         var applicationDate = new DateOnly(2020, 1, 2);
         var referenceDate = DataComDiasUteis(calendar, applicationDate, 43);
         var rates = calendar.BusinessDaysBetween(applicationDate, referenceDate)
-            .Select(day => TestMarket.Cdi(day.ToString("yyyy-MM-dd"), 20m)).ToArray();
+            .Select(day => TestMarket.StoredCdi(day.ToString("yyyy-MM-dd"), 20m)).ToArray();
         var market = TestMarket.Create(rates);
         var asset = MaterializarAsset(AssetType.Lca, IndexType.Cdi, 500m);
         var position = new Position(asset, 1m, applicationDate);

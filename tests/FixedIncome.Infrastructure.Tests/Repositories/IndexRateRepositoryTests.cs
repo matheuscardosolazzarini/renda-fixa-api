@@ -1,3 +1,4 @@
+using System.Reflection;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
 using FixedIncome.Infrastructure.Context;
@@ -187,7 +188,7 @@ public class IndexRateRepositoryTests(PostgreSqlFixture fixture) : RepositoryTes
         // 6 dígitos inteiros e 6 decimais: o limite de numeric(12,6) da coluna value, o mais apertado.
         const decimal valor = 999_999.654321m;
         var data = new DateOnly(2024, 2, 29);
-        var cotacao = new IndexRate(IndexType.Cdi, data, valor);
+        var cotacao = MaterializarCdi(data, valor);
         Context.IndexRates.Add(cotacao);
         await Context.SaveChangesAsync();
 
@@ -199,6 +200,31 @@ public class IndexRateRepositoryTests(PostgreSqlFixture fixture) : RepositoryTes
         Assert.Equal(valor, lida.Value);
         Assert.Equal(data, lida.ReferenceDate);
         Assert.Equal(IndexType.Cdi, lida.IndexType);
+    }
+
+    [Fact]
+    public async Task Cotacao_fora_da_faixa_gravada_direto_no_banco_continua_legivel()
+    {
+        // Arrange
+        // A faixa vale para cotação nova: o que já está gravado é materializado sem passar por ela.
+        await Context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO index_rate (id, index_type, reference_date, value)
+            VALUES (gen_random_uuid(), 'Cdi', DATE '2025-06-02', 5.000001),
+                   (gen_random_uuid(), 'Ipca', DATE '2025-06-01', -10.000001)
+            """);
+        using var contextoDeLeitura = CriarContexto();
+        var repository = new IndexRateRepository(contextoDeLeitura);
+
+        // Act
+        var cdi = await repository.GetByIndexTypeAndPeriodAsync(
+            IndexType.Cdi, new DateOnly(2025, 6, 1), new DateOnly(2025, 6, 30));
+        var ipca = await repository.GetByIndexTypeAndPeriodAsync(
+            IndexType.Ipca, new DateOnly(2025, 6, 1), new DateOnly(2025, 6, 30));
+
+        // Assert
+        Assert.Equal(5.000001m, Assert.Single(cdi).Value);
+        Assert.Equal(-10.000001m, Assert.Single(ipca).Value);
     }
 
     [Fact]
@@ -452,6 +478,18 @@ public class IndexRateRepositoryTests(PostgreSqlFixture fixture) : RepositoryTes
     {
         await liberacao;
         await new IndexRateRepository(contexto).UpsertAsync(cotacoes);
+    }
+
+    // Sem o construtor público: o limite da coluna fica muito acima da faixa que a entidade aceita.
+    private static IndexRate MaterializarCdi(DateOnly data, decimal valor)
+    {
+        var constructor = typeof(IndexRate).GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic, binder: null, Type.EmptyTypes, modifiers: null)!;
+        var cotacao = (IndexRate)constructor.Invoke(null);
+        typeof(IndexRate).GetProperty(nameof(IndexRate.IndexType))!.SetValue(cotacao, IndexType.Cdi);
+        typeof(IndexRate).GetProperty(nameof(IndexRate.ReferenceDate))!.SetValue(cotacao, data);
+        typeof(IndexRate).GetProperty(nameof(IndexRate.Value))!.SetValue(cotacao, valor);
+        return cotacao;
     }
 
     private static IReadOnlyList<IndexRate> CriarCotacoesCdi(params decimal[] valores)

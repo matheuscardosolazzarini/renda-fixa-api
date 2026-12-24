@@ -20,9 +20,10 @@ public class PortfolioController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<PortfolioSummaryResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<PortfolioSummaryResponse>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<PortfolioSummaryResponse>), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetSummary([FromQuery] DateOnly? referenceDate)
+    [ProducesResponseType(typeof(ApiResponse<PortfolioSummaryResponse>), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> GetSummary([FromQuery] DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
-        var response = await _getPortfolioSummaryUseCase.ExecuteAsync(referenceDate);
+        var response = await _getPortfolioSummaryUseCase.ExecuteAsync(referenceDate, cancellationToken);
         return StatusCode(response.StatusCode, response);
     }
 }

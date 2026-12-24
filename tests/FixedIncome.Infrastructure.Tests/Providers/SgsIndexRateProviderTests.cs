@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Web;
 using FixedIncome.Domain.Common;
 using FixedIncome.Domain.Enums;
@@ -442,6 +443,22 @@ public class SgsIndexRateProviderTests
         await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(act);
     }
 
+    [Theory]
+    [InlineData("[null]")]
+    [InlineData("""[{"data":"11/09/2026","valor":"0.050788"},null]""")]
+    public async Task Cotacao_nula_na_resposta_falha_dizendo_a_serie_e_o_periodo(string corpo)
+    {
+        // Arrange
+        var provider = CreateProvider(new HttpMessageHandlerStub(HttpStatusCode.OK, corpo));
+
+        // Act
+        var act = () => provider.FetchAsync(IndexType.Cdi, new DateOnly(2026, 9, 11), new DateOnly(2026, 9, 14));
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<FormatException>(act);
+        Assert.Equal("SGS série 12 devolveu uma cotação nula para 2026-09-11 a 2026-09-14.", exception.Message);
+    }
+
     [Fact]
     public async Task Resposta_200_com_json_null_devolve_lista_vazia()
     {
@@ -594,6 +611,131 @@ public class SgsIndexRateProviderTests
         // Assert
         var rate = Assert.Single(rates);
         Assert.Equal(new DateOnly(2020, 1, 2), rate.ReferenceDate);
+    }
+
+    [Fact]
+    public async Task Corpo_do_erro_vai_para_a_excecao_sem_caracteres_de_controle()
+    {
+        // Arrange
+        var handler = new HttpMessageHandlerStub(HttpStatusCode.InternalServerError, TextoSujo);
+        var provider = CreateProvider(handler);
+
+        // Act
+        var act = () => provider.FetchAsync(IndexType.Cdi, new DateOnly(2026, 9, 11), new DateOnly(2026, 9, 14));
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(act);
+        AssertTextoLimpo(exception);
+    }
+
+    [Fact]
+    public async Task Data_que_nao_da_para_ler_vai_para_a_excecao_sem_caracteres_de_controle()
+    {
+        // Arrange
+        var handler = new HttpMessageHandlerStub(HttpStatusCode.OK,
+            $$"""[{"data":"{{TextoSujoEmJson}}","valor":"0.050788"}]""");
+        var provider = CreateProvider(handler);
+
+        // Act
+        var act = () => provider.FetchAsync(IndexType.Cdi, new DateOnly(2026, 9, 11), new DateOnly(2026, 9, 14));
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<FormatException>(act);
+        AssertTextoLimpo(exception);
+    }
+
+    [Fact]
+    public async Task Valor_que_nao_da_para_ler_vai_para_a_excecao_sem_caracteres_de_controle()
+    {
+        // Arrange
+        var handler = new HttpMessageHandlerStub(HttpStatusCode.OK,
+            $$"""[{"data":"14/09/2026","valor":"{{TextoSujoEmJson}}"}]""");
+        var provider = CreateProvider(handler);
+
+        // Act
+        var act = () => provider.FetchAsync(IndexType.Cdi, new DateOnly(2026, 9, 11), new DateOnly(2026, 9, 14));
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<FormatException>(act);
+        AssertTextoLimpo(exception);
+    }
+
+    [Theory]
+    [InlineData("""[{"data":"{0}","valor":"0.050788"}]""")]
+    [InlineData("""[{"data":"14/09/2026","valor":"{0}"}]""")]
+    public async Task Texto_que_nao_da_para_ler_e_cortado_em_100_caracteres(string modelo)
+    {
+        // Arrange
+        var longo = new string('x', 100) + new string('y', 900);
+        var handler = new HttpMessageHandlerStub(HttpStatusCode.OK, modelo.Replace("{0}", longo));
+        var provider = CreateProvider(handler);
+
+        // Act
+        var act = () => provider.FetchAsync(IndexType.Cdi, new DateOnly(2026, 9, 11), new DateOnly(2026, 9, 14));
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<FormatException>(act);
+        Assert.EndsWith(": " + new string('x', 100), exception.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("""[{"data":"14/09/2026","valor":987654321}]""")]
+    [InlineData("""[{"data":987654321,"valor":"0.050788"}]""")]
+    [InlineData("""{"mensagem":"987654321"}""")]
+    public async Task Json_fora_do_formato_nao_repete_o_valor_recebido_na_excecao(string corpo)
+    {
+        // Arrange
+        var handler = new HttpMessageHandlerStub(HttpStatusCode.OK, corpo);
+        var provider = CreateProvider(handler);
+
+        // Act
+        var act = () => provider.FetchAsync(IndexType.Cdi, new DateOnly(2026, 9, 11), new DateOnly(2026, 9, 14));
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<JsonException>(act);
+        Assert.DoesNotContain("987654321", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(IndexType.Cdi, "14/09/2026", "0.050788", "0.050788")]
+    [InlineData(IndexType.Ipca, "01/09/2026", "0.36", "0.36")]
+    public async Task Valor_com_ponto_decimal_e_lido_certo_com_o_processo_em_pt_br(
+        IndexType type, string data, string valor, string esperado)
+    {
+        // Arrange
+        var handler = new HttpMessageHandlerStub(HttpStatusCode.OK, $$"""[{"data":"{{data}}","valor":"{{valor}}"}]""");
+        var provider = CreateProvider(handler);
+        var original = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("pt-BR");
+
+        try
+        {
+            // Act
+            var rates = await provider.FetchAsync(type, new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 14));
+
+            // Assert
+            Assert.Equal(decimal.Parse(esperado, CultureInfo.InvariantCulture), Assert.Single(rates).Value);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
+    }
+
+    // ESC, quebras de linha, separadores de linha e de parágrafo e dois caracteres de formatação.
+    private const string TextoSujo = "antes\u001b\r\n\u2028\u2029\u202e\U000E0041depois";
+
+    // O mesmo texto com os escapes do JSON.
+    private const string TextoSujoEmJson = """antes\u001b\r\n\u2028\u2029\u202e\udb40\udc41depois""";
+
+    private static void AssertTextoLimpo(Exception exception)
+    {
+        Assert.EndsWith("antes       depois", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n", exception.Message, StringComparison.Ordinal);
+        var texto = exception.ToString();
+        Assert.DoesNotContain("\u001b", texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u2028", texto, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u202e", texto, StringComparison.Ordinal);
     }
 
     private static SgsIndexRateProvider CreateProvider(HttpMessageHandlerStub handler)

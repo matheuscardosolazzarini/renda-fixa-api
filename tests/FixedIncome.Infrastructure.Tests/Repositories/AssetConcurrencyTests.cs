@@ -153,6 +153,7 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         await AdicionarCalendarioAsync();
         var services = new ServiceCollection();
         services.AddApplication();
+        services.AddSingleton(new PortfolioLimits(1_000));
         services.AddInfrastructure(Context.Database.GetConnectionString()!);
         using var provider = services.BuildServiceProvider();
 

@@ -242,7 +242,7 @@ public class GetIndexMonthlyVariationUseCaseTests
 
         public int Calls { get; private set; }
 
-        public Task<IEnumerable<Holiday>> GetAllAsync()
+        public Task<IEnumerable<Holiday>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             Calls++;
             return Task.FromResult(_holidays);
@@ -260,7 +260,7 @@ public class GetIndexMonthlyVariationUseCaseTests
 
         public int Calls { get; private set; }
 
-        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to)
+        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
         {
             Calls++;
             return Task.FromResult(_rates
@@ -277,7 +277,7 @@ public class GetIndexMonthlyVariationUseCaseTests
                 .FirstOrDefault());
         }
 
-        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType)
+        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType, CancellationToken cancellationToken = default)
         {
             Calls++;
             return Task.FromResult(_rates.Where(r => r.IndexType == indexType).Select(r => (DateOnly?)r.ReferenceDate).Max());

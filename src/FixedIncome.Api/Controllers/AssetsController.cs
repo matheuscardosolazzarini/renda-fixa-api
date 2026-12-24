@@ -44,6 +44,7 @@ public class AssetsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<IEnumerable<AssetResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<IEnumerable<AssetResponse>>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetAll()
     {
         var response = await _getAllAssetsUseCase.ExecuteAsync();
@@ -53,6 +54,7 @@ public class AssetsController : ControllerBase
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(ApiResponse<AssetResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<AssetResponse>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<AssetResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetById(Guid id)
     {
         var response = await _getAssetByIdUseCase.ExecuteAsync(id);
@@ -63,9 +65,10 @@ public class AssetsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<AssetProjectionResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<AssetProjectionResponse>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<AssetProjectionResponse>), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetProjection(Guid id, [FromQuery] DateOnly? referenceDate)
+    [ProducesResponseType(typeof(ApiResponse<AssetProjectionResponse>), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> GetProjection(Guid id, [FromQuery] DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
-        var response = await _getAssetProjectionUseCase.ExecuteAsync(id, referenceDate);
+        var response = await _getAssetProjectionUseCase.ExecuteAsync(id, referenceDate, cancellationToken);
         return StatusCode(response.StatusCode, response);
     }
 

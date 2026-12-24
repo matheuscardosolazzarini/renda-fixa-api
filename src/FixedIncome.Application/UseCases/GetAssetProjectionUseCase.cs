@@ -10,7 +10,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IGetAssetProjectionUseCase
 {
-    Task<ApiResponse<AssetProjectionResponse>> ExecuteAsync(Guid id, DateOnly? referenceDate);
+    Task<ApiResponse<AssetProjectionResponse>> ExecuteAsync(Guid id, DateOnly? referenceDate, CancellationToken cancellationToken = default);
 }
 
 public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
@@ -29,18 +29,18 @@ public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
         _projector = projector;
     }
 
-    public async Task<ApiResponse<AssetProjectionResponse>> ExecuteAsync(Guid id, DateOnly? referenceDate)
+    public async Task<ApiResponse<AssetProjectionResponse>> ExecuteAsync(Guid id, DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
         // O 404 vem antes de qualquer carregamento de calendário ou de mercado: um erro de calendário
         // não pode encobrir a inexistência do título.
-        var asset = await _assetRepository.GetByIdAsync(id);
+        var asset = await _assetRepository.GetByIdAsync(id, cancellationToken);
 
         if (asset is null)
         {
             return AssetNotFound.Response<AssetProjectionResponse>(id);
         }
 
-        var positions = await _positionRepository.GetByAssetIdAsync(id);
+        var positions = await _positionRepository.GetByAssetIdAsync(id, cancellationToken);
         var assets = new Dictionary<Guid, FixedIncomeAsset> { [asset.Id] = asset };
 
         ProjectionResult projected;
@@ -48,8 +48,8 @@ public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
 
         try
         {
-            projected = await _projector.ProjectAsync(positions, assets, referenceDate);
-            // RN-07: os totais somam os valores jÃ¡ arredondados das projeÃ§Ãµes individuais.
+            projected = await _projector.ProjectAsync(positions, assets, referenceDate, cancellationToken);
+            // RN-07: os totais somam os valores já arredondados das projeções individuais.
             summary = PortfolioSummary.Create(projected.Items.Select(p => (p.Projection, p.Asset.Id, p.Asset.AssetType)));
         }
         catch (DomainException ex)

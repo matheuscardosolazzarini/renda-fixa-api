@@ -16,29 +16,32 @@ public class PositionRepository : IPositionRepository
         _context = context;
     }
 
-    public async Task<IEnumerable<Position>> GetAllAsync()
+    public async Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         return await _context.Positions
             .AsNoTracking()
             .OrderByDescending(p => p.ApplicationDate)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
-    public async Task<Position?> GetByIdAsync(Guid id)
+    public async Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return await _context.Positions
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == id);
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
-    public async Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId)
+    public async Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default)
     {
         return await _context.Positions
             .AsNoTracking()
             .Where(p => p.AssetId == assetId)
             .OrderByDescending(p => p.ApplicationDate)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
+
+    public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
+        _context.Positions.CountAsync(cancellationToken);
 
     public async Task AddAsync(Position position, FixedIncomeAsset asset)
     {

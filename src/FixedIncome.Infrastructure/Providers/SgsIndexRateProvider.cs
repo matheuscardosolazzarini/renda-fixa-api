@@ -21,6 +21,8 @@ public class SgsIndexRateProvider : IIndexRateProvider
 
     private const int MaxErrorBodyLength = 500;
 
+    private const int MaxUnreadableTextLength = 100;
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly HttpClient _httpClient;
@@ -89,11 +91,8 @@ public class SgsIndexRateProvider : IIndexRateProvider
 
         if (!response.IsSuccessStatusCode)
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            if (body.Length > MaxErrorBodyLength)
-            {
-                body = body[..MaxErrorBodyLength];
-            }
+            var body = SgsLogText.Clean(
+                await response.Content.ReadAsStringAsync(cancellationToken), MaxErrorBodyLength);
 
             throw new HttpRequestException(
                 $"SGS série {series} respondeu {(int)response.StatusCode} para {FormatForLog(queryFrom)} a {FormatForLog(to)}: {body}",
@@ -109,22 +108,36 @@ public class SgsIndexRateProvider : IIndexRateProvider
             return NoQuotes(series, 200, queryFrom, to);
         }
 
-        var items = JsonSerializer.Deserialize<List<SgsItem>>(content, JsonOptions)
-                    ?? new List<SgsItem>();
+        var items = JsonSerializer.Deserialize<List<SgsItem?>>(content, JsonOptions)
+                    ?? new List<SgsItem?>();
 
         // Violação de invariante (CDI negativo, IPCA fora do dia 1) sobe como DomainException:
         // dado inválido da fonte não deve ser gravado nem silenciado.
         // O filtro descarta o que a consulta trouxe fora do período pedido: a cotação da véspera
         // (período de um dia) e, na série mensal do IPCA, o mês anterior que o SGS devolve junto.
         return items
-            .Select(item => (Date: DateOnly.ParseExact(item.Data, DateFormat, CultureInfo.InvariantCulture), item.Valor))
+            .Select(item => item ?? throw new FormatException(
+                $"SGS série {series} devolveu uma cotação nula para {FormatForLog(queryFrom)} a {FormatForLog(to)}."))
+            .Select(item => (Date: ParseDate(item.Data), item.Valor))
             .Where(item => item.Date >= from && item.Date <= to)
-            .Select(item => new IndexRate(
-                type,
-                item.Date,
-                decimal.Parse(item.Valor, NumberStyles.Float, CultureInfo.InvariantCulture)))
+            .Select(item => new IndexRate(type, item.Date, ParseValue(item.Valor)))
             .ToList();
     }
+
+    // TryParse com FormatException própria: a das versões que lançam repete o texto recebido sem limpeza.
+    private static DateOnly ParseDate(string text) =>
+        DateOnly.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date
+            : throw Unreadable("uma data", text);
+
+    // Cultura explícita: em pt-BR, "0.36" viraria 36.
+    private static decimal ParseValue(string text) =>
+        decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : throw Unreadable("um valor", text);
+
+    private static FormatException Unreadable(string what, string? text) =>
+        new($"SGS devolveu {what} que não dá para ler: {SgsLogText.Clean(text, MaxUnreadableTextLength)}");
 
     private IEnumerable<IndexRate> NoQuotes(int series, int httpStatus, DateOnly from, DateOnly to)
     {

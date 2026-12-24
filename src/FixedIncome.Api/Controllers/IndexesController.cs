@@ -30,6 +30,7 @@ public class IndexesController : ControllerBase
     [HttpGet("{indexType}")]
     [ProducesResponseType(typeof(ApiResponse<IEnumerable<IndexRateResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<IEnumerable<IndexRateResponse>>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<IEnumerable<IndexRateResponse>>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetRates(
         IndexType indexType,
         [FromQuery, Required] DateOnly? from,
@@ -48,6 +49,7 @@ public class IndexesController : ControllerBase
     [HttpGet("{indexType}/accumulated")]
     [ProducesResponseType(typeof(ApiResponse<IndexAccumulationResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<IndexAccumulationResponse>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<IndexAccumulationResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetAccumulated(
         IndexType indexType,
         [FromQuery, Required] DateOnly? from,
@@ -66,6 +68,7 @@ public class IndexesController : ControllerBase
     [HttpGet("{indexType}/monthly")]
     [ProducesResponseType(typeof(ApiResponse<IndexMonthlyVariationResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<IndexMonthlyVariationResponse>), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse<IndexMonthlyVariationResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetMonthly(
         IndexType indexType,
         [FromQuery, Required] DateOnly? from,

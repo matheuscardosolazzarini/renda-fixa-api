@@ -231,6 +231,26 @@ public class PositionProjectorTests
         Assert.Equal("Não conseguimos concluir agora, porque falta o calendário de feriados. Tente de novo mais tarde.", exception.Message);
     }
 
+    [Fact]
+    public async Task Token_cancelado_depois_do_primeiro_aporte_para_antes_do_segundo()
+    {
+        // Arrange: o dicionário cancela quando o primeiro aporte busca o seu título.
+        var asset = CriarAsset();
+        var first = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
+        var second = new Position(asset, 500m, new DateOnly(2025, 4, 10));
+        using var cancellation = new CancellationTokenSource();
+        var assets = new CancellingAssetsStub(asset, cancellation);
+        var projector = CriarProjector();
+
+        // Act
+        var act = () => projector.ProjectAsync(
+            new[] { first, second }, assets, new DateOnly(2025, 4, 22), cancellation.Token);
+
+        // Assert
+        await Assert.ThrowsAsync<OperationCanceledException>(act);
+        Assert.Equal(1, assets.Lookups);
+    }
+
     private static PositionProjector CriarProjector(
         TimeProvider? clock = null, HolidayRepositoryStub? holidays = null, params IndexRate[] rates)
     {
@@ -249,6 +269,38 @@ public class PositionProjectorTests
         var start = new DateOnly(2025, 1, 1);
         return new FixedIncomeAsset(
             "Título Teste", "Emissor Teste", AssetType.Cdb, indexType, rate, start, start.AddYears(2));
+    }
+
+    private sealed class CancellingAssetsStub(FixedIncomeAsset asset, CancellationTokenSource cancellation)
+        : IReadOnlyDictionary<Guid, FixedIncomeAsset>
+    {
+        private readonly Dictionary<Guid, FixedIncomeAsset> _assets = new() { [asset.Id] = asset };
+
+        public int Lookups { get; private set; }
+
+        public FixedIncomeAsset this[Guid key]
+        {
+            get
+            {
+                Lookups++;
+                cancellation.Cancel();
+                return _assets[key];
+            }
+        }
+
+        public IEnumerable<Guid> Keys => _assets.Keys;
+
+        public IEnumerable<FixedIncomeAsset> Values => _assets.Values;
+
+        public int Count => _assets.Count;
+
+        public bool ContainsKey(Guid key) => _assets.ContainsKey(key);
+
+        public bool TryGetValue(Guid key, out FixedIncomeAsset value) => _assets.TryGetValue(key, out value!);
+
+        public IEnumerator<KeyValuePair<Guid, FixedIncomeAsset>> GetEnumerator() => _assets.GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private sealed class TimeProviderStub : TimeProvider
@@ -279,7 +331,7 @@ public class PositionProjectorTests
             _holidays = holidays;
         }
 
-        public Task<IEnumerable<Holiday>> GetAllAsync()
+        public Task<IEnumerable<Holiday>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             GetAllCallCount++;
             return Task.FromResult(_holidays);
@@ -295,7 +347,7 @@ public class PositionProjectorTests
             _rates = rates;
         }
 
-        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to) =>
+        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
             Task.FromResult(_rates
                 .Where(r => r.IndexType == indexType && r.ReferenceDate >= from && r.ReferenceDate <= to)
                 .AsEnumerable());
@@ -306,7 +358,7 @@ public class PositionProjectorTests
                 .OrderByDescending(r => r.ReferenceDate)
                 .FirstOrDefault());
 
-        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType) =>
+        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType, CancellationToken cancellationToken = default) =>
             Task.FromResult(_rates.Where(r => r.IndexType == indexType).Select(r => (DateOnly?)r.ReferenceDate).Max());
 
         public Task UpsertAsync(IEnumerable<IndexRate> rates) => Task.CompletedTask;

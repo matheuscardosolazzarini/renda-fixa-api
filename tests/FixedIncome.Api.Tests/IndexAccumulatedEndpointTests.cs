@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Text.Json;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
@@ -148,7 +149,7 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         {
             var context = scope.ServiceProvider.GetRequiredService<FixedIncomeDbContext>();
             context.IndexRates.AddRange(Enumerable.Range(0, 15).Select(offset =>
-                new IndexRate(IndexType.Ipca, new DateOnly(2025, 1, 1).AddMonths(offset), 10_000m)));
+                MaterializarIpca(new DateOnly(2025, 1, 1).AddMonths(offset), 10_000m)));
             await context.SaveChangesAsync();
         }
 
@@ -161,6 +162,19 @@ public class IndexAccumulatedEndpointTests(PostgreSqlFixture postgres) : ApiTest
         Assert.Equal(
             "O resultado é grande demais para ser calculado.",
             json.RootElement.GetProperty("message").GetString());
+    }
+
+    // Sem o construtor público, que recusa este valor: a proteção contra estouro continua valendo para
+    // dado já gravado.
+    private static IndexRate MaterializarIpca(DateOnly month, decimal value)
+    {
+        var constructor = typeof(IndexRate).GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic, binder: null, Type.EmptyTypes, modifiers: null)!;
+        var rate = (IndexRate)constructor.Invoke(null);
+        typeof(IndexRate).GetProperty(nameof(IndexRate.IndexType))!.SetValue(rate, IndexType.Ipca);
+        typeof(IndexRate).GetProperty(nameof(IndexRate.ReferenceDate))!.SetValue(rate, month);
+        typeof(IndexRate).GetProperty(nameof(IndexRate.Value))!.SetValue(rate, value);
+        return rate;
     }
 
     private async Task SemearCdiDeSetembroAsync()

@@ -308,10 +308,10 @@ public class ConcurrencyMessageTests(PostgreSqlFixture postgres) : ApiTestBase(p
 
     private sealed class ConflictingAssetRepositoryStub : IFixedIncomeAssetRepository
     {
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync() =>
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id) =>
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<FixedIncomeAsset?>(new FixedIncomeAsset(
                 "CDB", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
                 new DateOnly(2025, 1, 2), new DateOnly(2027, 1, 4)));

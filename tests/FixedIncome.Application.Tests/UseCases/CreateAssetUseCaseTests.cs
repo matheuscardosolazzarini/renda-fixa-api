@@ -181,10 +181,10 @@ public class CreateAssetUseCaseTests
     {
         public FixedIncomeAsset? AssetAdicionado { get; private set; }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync() =>
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id) => Task.FromResult<FixedIncomeAsset?>(null);
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<FixedIncomeAsset?>(null);
 
         public Task AddAsync(FixedIncomeAsset asset)
         {

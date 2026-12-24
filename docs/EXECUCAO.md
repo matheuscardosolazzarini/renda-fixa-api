@@ -14,6 +14,8 @@ publicação na AWS, veja [NUVEM-AWS.md](NUVEM-AWS.md); para rodar os testes, [T
   - [Importação de cotações](#importação-de-cotações)
   - [Endereço do SGS](#endereço-do-sgs)
   - [Limite de escritas](#limite-de-escritas)
+  - [Limite de leituras](#limite-de-leituras)
+  - [Hosts permitidos](#hosts-permitidos)
 - [Imagem publicada](#imagem-publicada)
   - [Como a imagem é publicada](#como-a-imagem-é-publicada)
   - [Aplicar as migrations com o bundle](#aplicar-as-migrations-com-o-bundle)
@@ -139,9 +141,14 @@ As chaves são as do `appsettings.json`. Em variável de ambiente, o separador �
 | `IndexRatesImport:Enabled` | `IndexRatesImport__Enabled` | `true` |
 | `Sgs:BaseUrl` | `Sgs__BaseUrl` | `https://api.bcb.gov.br/` |
 | `RateLimiting:WritesPerMinute` | `RateLimiting__WritesPerMinute` | 30 |
+| `RateLimiting:ReadsPerMinute` | `RateLimiting__ReadsPerMinute` | 1200 |
+| `Portfolio:MaxPositions` | `Portfolio__MaxPositions` | 1000 |
+| `AllowedHosts` | `AllowedHosts` | `localhost;127.0.0.1;[::1];api` |
 | `ForwardedHeaders:KnownNetworks` | `ForwardedHeaders__KnownNetworks__0`, `__1`... | vazio: só o loopback |
 
-Connection string ausente ou valor inválido nas três últimas impede a API de subir (exit code 1), com o
+Connection string ausente, `Sgs:BaseUrl` inválido, `RateLimiting:WritesPerMinute` ou `RateLimiting:ReadsPerMinute`
+que não sejam inteiros positivos, `Portfolio:MaxPositions` que não seja inteiro positivo, `AllowedHosts` vazio
+ou ausente e CIDR inválido em `ForwardedHeaders:KnownNetworks` impedem a API de subir (exit code 1), com o
 motivo na saída de erro.
 
 ### Importação de cotações
@@ -171,6 +178,38 @@ valor negativo ou não inteiro impede a API de subir. A resposta ao atingir o li
 
 Atrás do ALB, `X-Forwarded-For` só é aceito de redes em `ForwardedHeaders:KnownNetworks` (na AWS, a CIDR
 da VPC). Um CIDR inválido impede a API de subir.
+
+### Limite de leituras
+
+Vale para todo pedido que não é de escrita, por IP. São dois limites, que valem ao mesmo tempo:
+
+- 1200 leituras por minuto por IP. O valor vem de `RateLimiting:ReadsPerMinute`.
+- 8 leituras ao mesmo tempo por IP. As que passam do 8 esperam numa fila de 128. Só a que chega com a
+  fila cheia recebe 429.
+
+`/health` não tem limite. Atrás de um proxy, o IP é o do proxy, a não ser que
+`ForwardedHeaders:KnownNetworks` esteja configurado (veja [Limite de escritas](#limite-de-escritas)).
+A resposta ao atingir o limite está em [Erros](API.md#erros).
+
+### Hosts permitidos
+
+A API recusa requisição cujo `Host` não esteja em `AllowedHosts`. A porta não entra na conta. A lista
+padrão, `localhost;127.0.0.1;[::1];api`, cobre o `dotnet run`, o Compose deste repositório e o Nginx do
+front, que chama a API por `api:8080`.
+
+Um contêiner ou outro serviço que chama a API por outro nome precisa da variável `AllowedHosts` com esse
+nome, por exemplo `-e AllowedHosts="localhost;127.0.0.1;[::1];minha-api"`. A variável substitui a lista
+padrão inteira, então inclua nela também os nomes que já funcionavam, como `localhost`.
+
+- Os nomes são separados por `;`, sem porta, sem `http://` e sem aspas, numa variável só. Um nome escrito de
+  outro jeito não impede a partida, mas a API o recusa.
+- A lista é lida na partida: para mudá-la, reinicie a API.
+- `*` aceita qualquer host. É o que a tarefa da AWS usa, porque o health check do ALB chega pelo IP da
+  tarefa e o cliente chega pelo DNS do ALB. Num endereço público, a lista não protege nada.
+- `0.0.0.0` e `[::]` na lista também liberam qualquer host. Não confunda com `[::1]`, o endereço local.
+- Lista vazia, só com `;`, ou sem a chave impede a API de subir (exit code 1).
+- Host fora da lista recebe 400 sem corpo. O motivo vai para o log da API. Pedido sem nome de host, que navegador
+  e Nginx nunca mandam, é aceito.
 
 ## Imagem publicada
 
@@ -272,7 +311,7 @@ Development. Depois:
 
 ```bash
 docker pull ghcr.io/matheuscardosolazzarini/renda-fixa-api:latest
-docker run -d --name renda-fixa-api-ghcr -p 8080:8080 \
+docker run -d --name renda-fixa-api-ghcr -p 127.0.0.1:8080:8080 \
   -e ConnectionStrings__DefaultConnection="Host=host.docker.internal;Port=5432;Database=fixedincome;Username=fixedincome;Password=fixedincome" \
   ghcr.io/matheuscardosolazzarini/renda-fixa-api:latest
 ```
@@ -280,12 +319,13 @@ docker run -d --name renda-fixa-api-ghcr -p 8080:8080 \
 No PowerShell 5.1 a `\` não continua a linha: escreva o `docker run` numa linha só.
 
 ```powershell
-docker run -d --name renda-fixa-api-ghcr -p 8080:8080 -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Port=5432;Database=fixedincome;Username=fixedincome;Password=fixedincome" ghcr.io/matheuscardosolazzarini/renda-fixa-api:latest
+docker run -d --name renda-fixa-api-ghcr -p 127.0.0.1:8080:8080 -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Port=5432;Database=fixedincome;Username=fixedincome;Password=fixedincome" ghcr.io/matheuscardosolazzarini/renda-fixa-api:latest
 ```
 
 `host.docker.internal` é o host do banco a partir do contêiner no Docker Desktop (Windows e
-macOS). No Linux, essa ponte não existe por padrão: troque `-p 8080:8080` por `--network host` e
-o host por `localhost`.
+macOS). No Linux, essa ponte não existe por padrão: troque `-p 127.0.0.1:8080:8080` por
+`--network host`, troque o host por `localhost` e acrescente `-e ASPNETCORE_URLS=http://127.0.0.1:8080`.
+Com `--network host` a imagem escuta em todas as interfaces; essa variável a deixa só em loopback.
 
 ### Ordem de subida
 

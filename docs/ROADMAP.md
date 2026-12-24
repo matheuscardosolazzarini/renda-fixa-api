@@ -1,10 +1,10 @@
 # Roadmap v2 — renda-fixa-api
 
-Atualizado em 07/12/2026.
+Atualizado em 23/12/2026.
 
 ## Objetivo
 
-A v1 (F1 a F6) entregou a API com taxas fixas no `appsettings.json`. A v2 dá o próximo passo: o sistema passa a usar dados de mercado reais, publica sozinho uma imagem testada e ganha testes que provam que os cálculos estão certos. A numeração continua a da v1. A ordem é F7, depois F8, depois F9. A F10 é opcional. A F11 (nuvem na AWS) vem depois da F9 e não depende da F10. A F12 (contrato v2 para o front) também depende só da F9, a F13 (contrato v3) depende da F12 e a F14 (endurecimento pós-auditoria) depende da F13.
+A v1 (F1 a F6) entregou a API com taxas fixas no `appsettings.json`. A v2 dá o próximo passo: o sistema passa a usar dados de mercado reais, publica sozinho uma imagem testada e ganha testes que provam que os cálculos estão certos. A numeração continua a da v1. A ordem é F7, depois F8, depois F9. A F10 é opcional. A F11 (nuvem na AWS) vem depois da F9 e não depende da F10. A F12 (contrato v2 para o front) também depende só da F9, a F13 (contrato v3) depende da F12, a F14 (endurecimento pós-auditoria) depende da F13, a F15 (variação mensal) da F14, a F16 (mensagens de erro) da F15 e a F17 (correções da auditoria de segurança) da F16.
 
 Como usar este roadmap:
 
@@ -45,6 +45,12 @@ flowchart TD
     F14["<b>F14 · Endurecimento pós-auditoria</b><br/>teto de taxa, RN-06 sob concorrência e limite de escritas"]
     F12 --> F13
     F13 --> F14
+    F15["<b>F15 · Variação mensal</b><br/>CDI e IPCA de cada mês do período"]
+    F16["<b>F16 · Mensagens de erro</b><br/>texto para a pessoa, fields e endereço do SGS"]
+    F17["<b>F17 · Correções da auditoria de segurança</b><br/>limites de uso, hosts permitidos e importação mais robusta"]
+    F14 --> F15
+    F15 --> F16
+    F16 --> F17
     style F10 stroke-dasharray: 5 5
 ```
 
@@ -578,7 +584,7 @@ rodada do front vem logo depois do merge da F16, no fluxo dele.
 - [x] `dotnet build` sem warning e `dotnet test` verde, com 1135 testes ou mais (1677)
 - [x] Mutation score do Domain continua em 80% ou mais (96,22%)
 
-Status: **concluída** em 22/12/2026, aguardando o merge na `main` (1677 testes, antes 1135;
+Status: **concluída** em 22/12/2026 e mergeada na `main` (PR #25; 1677 testes, antes 1135;
 `docs/SPEC-F16-EXECUCAO.md`, `docs/VALIDACAO-F16.md`, `docs/QA-F16.md`, `docs/QA-F16-correcoes.md`). A revisão achou que uma
 credencial em `Sgs:BaseUrl` ia para o log, corrigido antes do QA. O QA não achou bug causado pela fase; os
 seis que achou já existiam na `main`, e o Matheus decidiu corrigi-los na própria fase, junto com o 500 do
@@ -600,6 +606,106 @@ Da triagem do `docs/QA-F16.md`. Os seis bugs dele, os riscos RA2, RA4, RA8 e RB2
   investimento inteiro antes de 2020 não aceita nenhuma data de depósito (RA5).
 - [ ] **Emoji conta como dois caracteres (baixa).** Um nome com 61 emojis é recusado com "até 120
   caracteres" (RB3).
+
+## F17 — Correções da auditoria de segurança
+
+Decisão de 23/12/2026: a auditoria de segurança de dezembro (skill da Cloudflare, run-4, sobre a
+`c3c72b2`) não achou nada crítico nem alto. Deixou quatro achados médios, seis baixos e três fraquezas
+que dependem de uma resposta errada do Banco Central. A F17 corrige os itens abaixo e registra os outros
+como risco aceito. O relatório fica fora do repositório, em `security-audits/renda-fixa-api/run-4`: aqui
+entram só as correções, sem roteiro de ataque.
+
+| Item | Correção |
+|---|---|
+| M1 | A última cotação de CDI é calculada uma vez por projeção de carteira, e não a cada dia futuro |
+| M2 | Limite de leituras por cliente e teto de depósitos na carteira |
+| M3 | Limite do corpo do pedido compatível com o que a API recebe |
+| M4 | A API só responde aos nomes de host configurados |
+| B4 | Pedido abandonado pelo cliente para de ser calculado |
+| B6 | Texto vindo do Banco Central entra no log sem caractere de controle |
+| D1 | A importação preenche lacunas da série |
+| D2 | Cotação fora de uma faixa plausível é recusada |
+| D3 | Resposta do Banco Central com tamanho máximo |
+| Documentação | O `docker run` do `EXECUCAO.md` publica a porta só em `127.0.0.1` |
+
+### Antes de começar
+
+- [x] As decisões da F17 e a RN-22 registradas em `ESPECIFICACAO.md`
+- [x] `/executar-fase` aceita a F17
+- [x] `SPEC-F17-EXECUCAO.md` aprovada pelo Matheus em 23/12/2026, com teto de 1000 depósitos (RN-22) e limite de
+  leituras de 1200 por minuto e 8 ao mesmo tempo, com fila de 128. Os números aprovados estão na
+  `ESPECIFICACAO.md`
+
+### Fora de escopo
+
+- Mudança em qualquer valor calculado.
+- Autenticação, TLS e paginação das listas.
+- Mudanças no `renda-fixa-web`.
+- Pendências da auditoria anterior que dependem da AWS (seção F11).
+
+### Passos
+
+1. M1: última cotação guardada em `MarketData`.
+2. D2: faixa plausível em `IndexRate`.
+3. D3 e B6: tamanho máximo da resposta do SGS e texto limpo no log.
+4. D1: preenchimento de lacunas na importação.
+5. B4: cancelamento da rota até o laço de projeção.
+6. M2: teto de depósitos (RN-22).
+7. M2 e M3: limite de leituras e limite do corpo.
+8. M4: `AllowedHosts`, com a variável na tarefa da AWS.
+9. Documentação, Swagger, teste do `swagger.json` e `FixedIncome.Api.http`.
+
+### Critérios de conclusão
+
+- [x] Nenhum valor calculado muda: os testes de cálculo existentes passam sem alteração de valor esperado,
+  e a comparação com a imagem da `main`, sobre o mesmo banco, não acha diferença de valor
+- [x] A projeção de um depósito em CDI até 2050 (`Position.Project`) leva pelo menos dez vezes menos tempo que na
+  `main`, na mesma máquina, pela mediana de 5 rodadas
+- [x] A leitura acima do limite recebe 429 no envelope, com texto próprio; `/health` nunca é limitado
+- [x] Oito telas de Detalhe abertas ao mesmo tempo, com 17 leituras cada e o mesmo IP, não recebem 429
+- [x] O depósito que passaria do teto da RN-22 recebe 400, e a carteira que já está acima dele continua
+  legível
+- [x] Corpo acima do limite dá 413 no envelope, com "Os dados enviados são grandes demais."; no limite
+  exato, com `Content-Length`, é aceito, e em pedaços o limite conta também a marcação deles
+- [x] `Host` fora da lista dá 400; `localhost`, `127.0.0.1`, `[::1]` e `api:8080` funcionam sem
+  configuração, lista vazia impede a API de subir, e a tarefa da AWS responde ao health check do ALB
+- [x] O ponta a ponta do front, rodado numa cópia e sem mudar nada nele, passa com a imagem da fase
+- [x] Pedido cancelado no meio do resumo interrompe a projeção e não é registrado como erro
+- [x] Uma lacuna de CDI e uma de IPCA são preenchidas na importação seguinte, pedindo ao Banco Central só o
+  período que falta (com mais de cinco lacunas, um pedido só, da primeira à última), e uma série completa não gera
+  pedido extra
+- [x] Os limites do D2 aceitam os extremos das séries 12 e 433 desde o início delas e recusam o primeiro
+  valor fora da faixa
+- [x] Resposta do SGS acima do limite falha sem ser lida até o fim, e o log não tem caractere de controle
+  vindo dela, inclusive em erro de data ou de número
+- [x] `docs/EXECUCAO.md` não tem comando que publique a API para a rede, nem na variante do Linux
+- [x] Só aditivo no contrato: o teste do `swagger.json` mostra o 429 nas leituras e nenhum campo alterado
+- [x] `dotnet build` sem warning e `dotnet test` verde, com 1677 testes ou mais
+- [x] Mutation score do Domain continua em 80% ou mais
+
+### Riscos aceitos
+
+Decisão de 23/12/2026. Revisar todos se a API for publicada de forma permanente.
+
+| Item | Risco | Motivo |
+|---|---|---|
+| B1 | Um depósito sem cotação leva o resumo inteiro a 400 | Um total sem um dos depósitos seria um total errado. A mensagem diz qual investimento falhou (F16), e o D1 reduz a causa, porque a lacuna passa a ser preenchida. Com a importação parada, continua 400 |
+| B2 | A soma de depósitos no valor máximo pode passar da capacidade numérica em datas distantes | Responde 400 com mensagem, nunca 500 (F14), e não afeta a data padrão. O teto da RN-22 limita a quantidade |
+| B3 | O limite por IP usa o endereço IPv6 completo | Nenhum ambiente suportado recebe IPv6: o Compose só escuta no loopback e o ALB só aceita IPv4 |
+| B5 | O balanceador da AWS não limita tráfego | O ambiente fica no ar só durante uma demo e é destruído sozinho. Um WAF tem custo fixo, e o limite de leituras da API cobre os pedidos que chegam a ela |
+
+### Pendências da F17
+
+- [ ] **Front: nomes de host no Nginx.** O Nginx do `renda-fixa-web` aceita qualquer `Host`. Configurar a lista de
+  nomes no repositório do front, numa rodada própria (não dá para resolver na API).
+- [ ] **Front: snapshot do OpenAPI.** Regenerar para ter o 429 das leituras.
+- [ ] **Front: carteira cheia.** No cadastro de investimento com o primeiro depósito, a tela junta "Registre o
+  depósito de novo." à mensagem do teto, e repetir não funciona (QA-F17).
+- [ ] **Front: gráfico do Detalhe recusado pelo limite.** O texto não diz para esperar (QA-F17).
+- [x] **API: log da cotação recusada pela faixa.** Diz a série, a data e o valor (23/12/2026).
+- [x] **API: resposta `[null]` do SGS, anterior à fase.** Falha a série com uma mensagem clara, no lugar da
+  `NullReferenceException` (23/12/2026).
+- [ ] **API: outros riscos baixos do QA.** Estão em `QA-F17.md`, "Riscos".
 
 ## Definição de pronto (vale para toda tarefa)
 
@@ -624,4 +730,5 @@ O núcleo da v2 está entregue: F7, F8 e F9 concluídas, com as pendências herd
 - **F13 — Contrato v3 para o front.** Concluída e mergeada em 27/11/2026 (PR #21). Pendências de severidade baixa em "Pendências herdadas da F13".
 - **F14 — Endurecimento pós-auditoria.** Concluída e mergeada (PR #23). Pendências em "Pendências herdadas da F14".
 - **F15 — Variação mensal dos indexadores.** Concluída e mergeada em 15/12/2026 (PR #24), usada na W5 do front. Pendências em "Pendências herdadas da F15".
-- **F16 — Mensagens de erro para a pessoa.** Concluída em 22/12/2026, aguardando o merge na `main`. Pendências em "Pendências herdadas da F16", a começar pela rodada do front para ler `fields`.
+- **F16 — Mensagens de erro para a pessoa.** Concluída em 22/12/2026 e mergeada na `main` (PR #25). Pendências em "Pendências herdadas da F16", a começar pela rodada do front para ler `fields`.
+- **F17 — Correções da auditoria de segurança.** Concluída em 23/12/2026 na branch `f17-seguranca`, à espera do PR. Pendências em "Pendências da F17".

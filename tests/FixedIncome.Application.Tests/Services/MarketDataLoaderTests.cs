@@ -295,7 +295,7 @@ public class MarketDataLoaderTests
             _holidays = holidays;
         }
 
-        public Task<IEnumerable<Holiday>> GetAllAsync() => Task.FromResult(_holidays);
+        public Task<IEnumerable<Holiday>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_holidays);
     }
 
     private sealed class IndexRateRepositoryStub : IIndexRateRepository
@@ -307,7 +307,7 @@ public class MarketDataLoaderTests
             _rates = rates;
         }
 
-        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to) =>
+        public Task<IEnumerable<IndexRate>> GetByIndexTypeAndPeriodAsync(IndexType indexType, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
             Task.FromResult(_rates
                 .Where(r => r.IndexType == indexType && r.ReferenceDate >= from && r.ReferenceDate <= to)
                 .AsEnumerable());
@@ -318,7 +318,7 @@ public class MarketDataLoaderTests
                 .OrderByDescending(r => r.ReferenceDate)
                 .FirstOrDefault());
 
-        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType) =>
+        public Task<DateOnly?> GetLastReferenceDateAsync(IndexType indexType, CancellationToken cancellationToken = default) =>
             Task.FromResult(_rates.Where(r => r.IndexType == indexType).Select(r => (DateOnly?)r.ReferenceDate).Max());
 
         public Task UpsertAsync(IEnumerable<IndexRate> rates) => Task.CompletedTask;

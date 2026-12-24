@@ -94,6 +94,12 @@ resource "aws_ecs_task_definition" "api" {
         {
           name  = "ForwardedHeaders__KnownNetworks__0"
           value = var.vpc_cidr
+        },
+        # O health check do ALB chama a tarefa pelo IP, que muda a cada subida, e o cliente chega com o DNS do
+        # ALB. Num endereço público a restrição por nome não protege: quem alcança a API por um nome a alcança direto.
+        {
+          name  = "AllowedHosts"
+          value = "*"
         }
       ]
       secrets = local.secrets

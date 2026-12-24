@@ -38,13 +38,26 @@ public sealed class MarketData
 
         foreach (var rate in rates)
         {
-            var series = rate.IndexType == IndexType.Cdi ? _cdi : _ipca;
+            var isCdi = rate.IndexType == IndexType.Cdi;
+            var series = isCdi ? _cdi : _ipca;
 
             if (!series.TryAdd(rate.ReferenceDate, rate.Value))
             {
                 throw new DomainException(
                     "Há uma cotação repetida.",
                     $"Cotação duplicada de {rate.IndexType} para {rate.ReferenceDate:yyyy-MM-dd}.");
+            }
+
+            // Stryker disable once Equality : data repetida já lançou exceção, então > e >= dão o mesmo resultado
+            if (isCdi && (LastCdi is not { } cdi || rate.ReferenceDate > cdi.Date))
+            {
+                LastCdi = (rate.ReferenceDate, rate.Value);
+            }
+
+            // Stryker disable once Equality : data repetida já lançou exceção, então > e >= dão o mesmo resultado
+            if (!isCdi && (LastPublishedIpca is not { } ipca || rate.ReferenceDate > ipca.Month))
+            {
+                LastPublishedIpca = (rate.ReferenceDate, rate.Value);
             }
         }
     }
@@ -63,34 +76,11 @@ public sealed class MarketData
     }
 
     // Cotação do dia mais recente da série; base da projeção de CDI com data futura (RN-12).
-    public (DateOnly Date, decimal Value)? LastCdi
-    {
-        get
-        {
-            if (_cdi.Count == 0)
-            {
-                return null;
-            }
-
-            var date = _cdi.Keys.Max();
-            return (date, _cdi[date]);
-        }
-    }
+    // Guardada na construção, como a do IPCA: a projeção a lê a cada dia útil sem cotação.
+    public (DateOnly Date, decimal Value)? LastCdi { get; private set; }
 
     // Variação do mês mais recente da série; base da estimativa de mês sem IPCA (RN-10).
-    public (DateOnly Month, decimal Value)? LastPublishedIpca
-    {
-        get
-        {
-            if (_ipca.Count == 0)
-            {
-                return null;
-            }
-
-            var month = _ipca.Keys.Max();
-            return (month, _ipca[month]);
-        }
-    }
+    public (DateOnly Month, decimal Value)? LastPublishedIpca { get; private set; }
 
     // Variação mensal projetada do IPCA (RN-12, D-4 e D-5): média geométrica dos 12 meses de
     // competência seguidos que terminam no último publicado, em percentual com 2 casas. O produtório

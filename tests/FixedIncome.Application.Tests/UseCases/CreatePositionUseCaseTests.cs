@@ -1,3 +1,5 @@
+using System.Globalization;
+using FixedIncome.Application.Common;
 using FixedIncome.Application.DTOs;
 using FixedIncome.Application.Repositories;
 using FixedIncome.Application.Tests.TestData;
@@ -9,6 +11,11 @@ namespace FixedIncome.Application.Tests.UseCases;
 
 public class CreatePositionUseCaseTests
 {
+    private const int Cap = 1_000;
+
+    // A carteira do stub começa vazia, longe do teto, nos testes que não são sobre ele.
+    private static readonly PortfolioLimits SemAtingirOTeto = new(Cap);
+
     private static FixedIncomeAsset CriarTitulo()
     {
         return new FixedIncomeAsset(
@@ -23,7 +30,7 @@ public class CreatePositionUseCaseTests
         var asset = CriarTitulo();
         var positionRepository = new PositionRepositoryStub();
         var assetRepository = new FixedIncomeAssetRepositoryStub(asset);
-        var useCase = new CreatePositionUseCase(positionRepository, assetRepository, new HolidayRepositoryStub(TestMarket.Holidays()));
+        var useCase = new CreatePositionUseCase(positionRepository, assetRepository, new HolidayRepositoryStub(TestMarket.Holidays()), SemAtingirOTeto);
         var request = new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1));
 
         // Act
@@ -42,7 +49,7 @@ public class CreatePositionUseCaseTests
         // Arrange
         var positionRepository = new PositionRepositoryStub();
         var assetRepository = new FixedIncomeAssetRepositoryStub(null);
-        var useCase = new CreatePositionUseCase(positionRepository, assetRepository, new HolidayRepositoryStub(TestMarket.Holidays()));
+        var useCase = new CreatePositionUseCase(positionRepository, assetRepository, new HolidayRepositoryStub(TestMarket.Holidays()), SemAtingirOTeto);
         var request = new CreatePositionRequest(Guid.NewGuid(), 1_000m, new DateOnly(2025, 6, 1));
 
         // Act
@@ -60,7 +67,7 @@ public class CreatePositionUseCaseTests
         var asset = CriarTitulo();
         var positionRepository = new PositionRepositoryStub();
         var assetRepository = new FixedIncomeAssetRepositoryStub(asset);
-        var useCase = new CreatePositionUseCase(positionRepository, assetRepository, new HolidayRepositoryStub(TestMarket.Holidays()));
+        var useCase = new CreatePositionUseCase(positionRepository, assetRepository, new HolidayRepositoryStub(TestMarket.Holidays()), SemAtingirOTeto);
         var request = new CreatePositionRequest(asset.Id, 1_000m, asset.IssueDate.AddDays(-1));
 
         // Act
@@ -96,7 +103,7 @@ public class CreatePositionUseCaseTests
         var asset = CriarTituloLongo();
         var positionRepository = new PositionRepositoryStub();
         var useCase = new CreatePositionUseCase(
-            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(Calendario2020A2030()));
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(Calendario2020A2030()), SemAtingirOTeto);
         var request = new CreatePositionRequest(asset.Id, 1_000m, DateOnly.Parse(date));
 
         // Act
@@ -119,7 +126,7 @@ public class CreatePositionUseCaseTests
         var asset = CriarTituloLongo();
         var positionRepository = new PositionRepositoryStub();
         var useCase = new CreatePositionUseCase(
-            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(Calendario2020A2030()));
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(Calendario2020A2030()), SemAtingirOTeto);
         var request = new CreatePositionRequest(asset.Id, 1_000m, DateOnly.Parse(date));
 
         // Act
@@ -137,7 +144,7 @@ public class CreatePositionUseCaseTests
         var asset = CriarTitulo();
         var positionRepository = new PositionRepositoryStub();
         var useCase = new CreatePositionUseCase(
-            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub([]));
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub([]), SemAtingirOTeto);
         var request = new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1));
 
         // Act
@@ -156,7 +163,7 @@ public class CreatePositionUseCaseTests
         var asset = CriarTitulo();
         var positionRepository = new PositionRepositoryStub();
         var useCase = new CreatePositionUseCase(
-            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()));
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()), SemAtingirOTeto);
         var request = new CreatePositionRequest(asset.Id, 9999999999999999.99m, new DateOnly(2025, 6, 1));
 
         // Act
@@ -174,7 +181,7 @@ public class CreatePositionUseCaseTests
         var asset = CriarTitulo();
         var positionRepository = new PositionRepositoryStub();
         var useCase = new CreatePositionUseCase(
-            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()));
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()), SemAtingirOTeto);
         var request = new CreatePositionRequest(asset.Id, 10_000_000_000_000_000m, new DateOnly(2025, 6, 1));
 
         // Act
@@ -193,7 +200,7 @@ public class CreatePositionUseCaseTests
         const string message = "Este investimento mudou enquanto você fazia a alteração. Abra-o de novo e repita.";
         var asset = CriarTitulo();
         var positionRepository = new PositionRepositoryStub { ConcurrencyConflict = true };
-        var useCase = new CreatePositionUseCase(positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()));
+        var useCase = new CreatePositionUseCase(positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()), SemAtingirOTeto);
 
         // Act
         var response = await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
@@ -212,7 +219,7 @@ public class CreatePositionUseCaseTests
         var asset = CriarTitulo();
         var positionRepository = new PositionRepositoryStub();
         var useCase = new CreatePositionUseCase(
-            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()));
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()), SemAtingirOTeto);
         var request = new CreatePositionRequest(asset.Id, 10.999m, new DateOnly(2025, 6, 1));
 
         // Act
@@ -224,6 +231,106 @@ public class CreatePositionUseCaseTests
         Assert.Null(positionRepository.PositionAdicionada);
     }
 
+    // RN-22
+    [Fact]
+    public async Task Deposito_com_a_carteira_um_abaixo_do_teto_e_aceito()
+    {
+        // Arrange
+        var asset = CriarTitulo();
+        var positionRepository = new PositionRepositoryStub { Count = Cap - 1 };
+        var useCase = new CreatePositionUseCase(
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset),
+            new HolidayRepositoryStub(TestMarket.Holidays()), new PortfolioLimits(Cap));
+
+        // Act
+        var response = await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
+
+        // Assert
+        Assert.Equal(201, response.StatusCode);
+        Assert.NotNull(positionRepository.PositionAdicionada);
+    }
+
+    [Theory]
+    [InlineData(Cap)]
+    [InlineData(Cap + 1)]
+    public async Task Deposito_com_a_carteira_no_teto_ou_acima_dele_e_recusado(int count)
+    {
+        // Arrange
+        var asset = CriarTitulo();
+        var positionRepository = new PositionRepositoryStub { Count = count };
+        var useCase = new CreatePositionUseCase(
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset),
+            new HolidayRepositoryStub(TestMarket.Holidays()), new PortfolioLimits(Cap));
+
+        // Act
+        var response = await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
+
+        // Assert
+        Assert.Equal(400, response.StatusCode);
+        Assert.Null(positionRepository.PositionAdicionada);
+    }
+
+    [Fact]
+    public async Task Recusa_pelo_teto_fala_em_depositos_sem_apontar_campo_e_leva_a_contagem_e_a_chave_ao_log()
+    {
+        // Arrange
+        var asset = CriarTitulo();
+        var positionRepository = new PositionRepositoryStub { Count = 1_002 };
+        var useCase = new CreatePositionUseCase(
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset),
+            new HolidayRepositoryStub(TestMarket.Holidays()), new PortfolioLimits(Cap));
+
+        // Act
+        var response = await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
+
+        // Assert
+        Assert.Equal("Sua carteira chegou ao limite de 1.000 depósitos e não aceita novos.", response.Message);
+        Assert.Empty(response.Fields);
+        Assert.Equal("A carteira tem 1002 depósitos e o teto em Portfolio:MaxPositions é 1000.", response.LogDetail);
+    }
+
+    [Fact]
+    public async Task Deposito_em_investimento_inexistente_com_a_carteira_no_teto_responde_404()
+    {
+        // Arrange
+        var positionRepository = new PositionRepositoryStub { Count = Cap };
+        var useCase = new CreatePositionUseCase(
+            positionRepository, new FixedIncomeAssetRepositoryStub(null),
+            new HolidayRepositoryStub(TestMarket.Holidays()), new PortfolioLimits(Cap));
+
+        // Act
+        var response = await useCase.ExecuteAsync(new CreatePositionRequest(Guid.NewGuid(), 1_000m, new DateOnly(2025, 6, 1)));
+
+        // Assert
+        Assert.Equal(404, response.StatusCode);
+    }
+
+    // Valor, vida do investimento e calendário: as três validações do depósito.
+    [Theory]
+    [InlineData("0", "2025-06-02", "O valor do depósito precisa ser maior que zero.")]
+    [InlineData("1000", "2018-12-31",
+        "A data do depósito precisa estar entre a emissão (01/01/2019) e o vencimento (01/01/2032) do investimento.")]
+    [InlineData("1000", "2031-06-02", "A data do depósito precisa estar entre 01/01/2020 e 31/12/2030.")]
+    public async Task Deposito_invalido_com_a_carteira_no_teto_responde_o_erro_de_validacao(
+        string amount, string date, string message)
+    {
+        // Arrange
+        var asset = CriarTituloLongo();
+        var positionRepository = new PositionRepositoryStub { Count = Cap };
+        var useCase = new CreatePositionUseCase(
+            positionRepository, new FixedIncomeAssetRepositoryStub(asset),
+            new HolidayRepositoryStub(Calendario2020A2030()), new PortfolioLimits(Cap));
+        var request = new CreatePositionRequest(
+            asset.Id, decimal.Parse(amount, CultureInfo.InvariantCulture), DateOnly.Parse(date));
+
+        // Act
+        var response = await useCase.ExecuteAsync(request);
+
+        // Assert
+        Assert.Equal(400, response.StatusCode);
+        Assert.Equal(message, response.Message);
+    }
+
     private sealed class HolidayRepositoryStub : IHolidayRepository
     {
         private readonly IEnumerable<Holiday> _holidays;
@@ -233,7 +340,7 @@ public class CreatePositionUseCaseTests
             _holidays = holidays;
         }
 
-        public Task<IEnumerable<Holiday>> GetAllAsync() => Task.FromResult(_holidays);
+        public Task<IEnumerable<Holiday>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_holidays);
     }
 
     private sealed class FixedIncomeAssetRepositoryStub : IFixedIncomeAssetRepository
@@ -245,10 +352,10 @@ public class CreatePositionUseCaseTests
             _asset = asset;
         }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync() =>
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id) => Task.FromResult(_asset);
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(_asset);
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
 
@@ -262,13 +369,16 @@ public class CreatePositionUseCaseTests
         public Position? PositionAdicionada { get; private set; }
         public FixedIncomeAsset? AssetAdicionado { get; private set; }
         public bool ConcurrencyConflict { get; init; }
+        public int Count { get; init; }
 
-        public Task<IEnumerable<Position>> GetAllAsync() => Task.FromResult(Enumerable.Empty<Position>());
+        public Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(Enumerable.Empty<Position>());
 
-        public Task<Position?> GetByIdAsync(Guid id) => Task.FromResult<Position?>(null);
+        public Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<Position?>(null);
 
-        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId) =>
+        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default) =>
             Task.FromResult(Enumerable.Empty<Position>());
+
+        public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(Count);
 
         public Task AddAsync(Position position, FixedIncomeAsset asset)
         {

@@ -232,7 +232,7 @@ public class IndexAccumulationIpcaTests
     {
         // Arrange: 101^13 cabe, e (101^13 - 1) * 100 também cabe em decimal.
         var rates = Enumerable.Range(0, 13)
-            .Select(offset => Ipca(new DateOnly(2025, 1, 1).AddMonths(offset).ToString("yyyy-MM-dd"), 10_000m))
+            .Select(offset => StoredIpca(new DateOnly(2025, 1, 1).AddMonths(offset).ToString("yyyy-MM-dd"), 10_000m))
             .ToArray();
         var market = Create(rates);
         var expected = 11_380_932_804_332_894_178_678_130_000m;
@@ -249,7 +249,7 @@ public class IndexAccumulationIpcaTests
     {
         // Arrange: 101^15 excede decimal.MaxValue durante o produtório.
         var rates = Enumerable.Range(0, 15)
-            .Select(offset => Ipca(new DateOnly(2025, 1, 1).AddMonths(offset).ToString("yyyy-MM-dd"), 10_000m))
+            .Select(offset => StoredIpca(new DateOnly(2025, 1, 1).AddMonths(offset).ToString("yyyy-MM-dd"), 10_000m))
             .ToArray();
         var market = Create(rates);
 
@@ -266,7 +266,7 @@ public class IndexAccumulationIpcaTests
     {
         // Arrange: 101^14 cabe em decimal, mas (fator - 1) * 100 não.
         var rates = Enumerable.Range(0, 14)
-            .Select(offset => Ipca(new DateOnly(2025, 1, 1).AddMonths(offset).ToString("yyyy-MM-dd"), 10_000m))
+            .Select(offset => StoredIpca(new DateOnly(2025, 1, 1).AddMonths(offset).ToString("yyyy-MM-dd"), 10_000m))
             .ToArray();
         var market = Create(rates);
 

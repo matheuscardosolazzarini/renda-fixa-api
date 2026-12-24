@@ -1,3 +1,4 @@
+using System.Globalization;
 using FixedIncome.Domain.Common;
 using FixedIncome.Domain.Entities;
 using FixedIncome.Domain.Enums;
@@ -144,5 +145,74 @@ public class IndexRateTests
         // Assert
         var exception = Assert.Throws<DomainException>(act);
         Assert.Contains("Só há cotação para CDI e IPCA", exception.Message);
+    }
+
+    // Faixa plausível: limites inclusivos e os extremos das séries 12 e 433 do SGS.
+    [Theory]
+    [InlineData(IndexType.Cdi, "2020-08-06", "0.007469")]
+    [InlineData(IndexType.Cdi, "1994-02-11", "3.970667")]
+    [InlineData(IndexType.Cdi, "2026-09-14", "5")]
+    [InlineData(IndexType.Ipca, "2026-09-01", "-10")]
+    [InlineData(IndexType.Ipca, "2022-07-01", "-0.68")]
+    [InlineData(IndexType.Ipca, "2010-06-01", "0")]
+    [InlineData(IndexType.Ipca, "1990-03-01", "82.39")]
+    [InlineData(IndexType.Ipca, "2026-09-01", "100")]
+    public void Cotacao_dentro_da_faixa_plausivel_e_aceita(IndexType indexType, string date, string value)
+    {
+        // Arrange
+        var referenceDate = DateOnly.Parse(date);
+        var quote = decimal.Parse(value, CultureInfo.InvariantCulture);
+
+        // Act
+        var rate = new IndexRate(indexType, referenceDate, quote);
+
+        // Assert
+        Assert.Equal(quote, rate.Value);
+    }
+
+    [Theory]
+    [InlineData(IndexType.Cdi, "-0.000001", "O valor do CDI não pode ser negativo.")]
+    [InlineData(IndexType.Cdi, "5.000001", "O valor do CDI está fora da faixa aceita, de 0% a 5% ao dia.")]
+    [InlineData(IndexType.Ipca, "-10.000001", "O valor do IPCA está fora da faixa aceita, de -10% a 100% no mês.")]
+    [InlineData(IndexType.Ipca, "100.000001", "O valor do IPCA está fora da faixa aceita, de -10% a 100% no mês.")]
+    public void Cotacao_fora_da_faixa_plausivel_e_rejeitada(IndexType indexType, string value, string message)
+    {
+        // Arrange
+        var referenceDate = new DateOnly(2026, 9, 1);
+        var quote = decimal.Parse(value, CultureInfo.InvariantCulture);
+
+        // Act
+        Action act = () => new IndexRate(indexType, referenceDate, quote);
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal(message, exception.Message);
+    }
+
+    [Theory]
+    [InlineData(IndexType.Cdi, "-0.000001", "Cotação recusada de Cdi para 2026-09-01: -0.000001.")]
+    [InlineData(IndexType.Cdi, "5.000001", "Cotação recusada de Cdi para 2026-09-01: 5.000001.")]
+    [InlineData(IndexType.Ipca, "100.000001", "Cotação recusada de Ipca para 2026-09-01: 100.000001.")]
+    public void Recusa_pela_faixa_leva_a_serie_a_data_e_o_valor_ao_log_em_qualquer_cultura(
+        IndexType indexType, string value, string detail)
+    {
+        // Arrange
+        var quote = decimal.Parse(value, CultureInfo.InvariantCulture);
+        var previousCulture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pt-BR");
+
+        try
+        {
+            // Act
+            Action act = () => new IndexRate(indexType, new DateOnly(2026, 9, 1), quote);
+
+            // Assert
+            var exception = Assert.Throws<DomainException>(act);
+            Assert.Equal(detail, exception.Detail);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
     }
 }
