@@ -19,6 +19,7 @@ publicação na AWS, veja [NUVEM-AWS.md](NUVEM-AWS.md); para rodar os testes, [T
 - [Imagem publicada](#imagem-publicada)
   - [Como a imagem é publicada](#como-a-imagem-é-publicada)
   - [Aplicar as migrations com o bundle](#aplicar-as-migrations-com-o-bundle)
+  - [Apagar a carteira antes da migration da F18](#apagar-a-carteira-antes-da-migration-da-f18)
   - [Migration alvo e reversão](#migration-alvo-e-reversão)
   - [Ler um erro do bundle](#ler-um-erro-do-bundle)
   - [Nome do banco](#nome-do-banco)
@@ -269,6 +270,25 @@ restore`:
 ```bash
 dotnet ef migrations bundle --project src/FixedIncome.Infrastructure --startup-project src/FixedIncome.Api --configuration Release --self-contained --target-runtime linux-x64 --output efbundle --force
 ```
+
+### Apagar a carteira antes da migration da F18
+
+A migration da F18 dá um dono a cada investimento. Os que já existem não têm dono, e ela para, sem alterar nada, se
+encontrar algum. O comando abaixo apaga **todos os investimentos e depósitos** do banco. As cotações e os feriados ficam.
+
+Não há como desfazer. Rode na pasta do Compose cujo banco vai ser migrado e confira antes, com a contagem, que é o banco
+certo:
+
+```bash
+docker compose exec -T db psql -U fixedincome -d fixedincome -c "SELECT (SELECT count(*) FROM fixed_income_asset) AS investimentos, (SELECT count(*) FROM position) AS depositos, (SELECT count(*) FROM index_rate) AS cotacoes, (SELECT count(*) FROM holiday) AS feriados"
+```
+
+```bash
+docker compose exec -T db psql -1 -v ON_ERROR_STOP=1 -U fixedincome -d fixedincome -c "DELETE FROM position" -c "DELETE FROM fixed_income_asset"
+```
+
+As duas linhas servem ao bash e ao PowerShell. O `-1` põe as duas exclusões na mesma transação: ou as duas valem, ou
+nenhuma. A saída mostra quantas linhas saíram de cada tabela.
 
 ### Migration alvo e reversão
 

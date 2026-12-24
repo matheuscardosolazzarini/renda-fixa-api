@@ -4,6 +4,10 @@
     "pr": "",
     "sessionUrl": false
   },
+  "permissions": {
+    "additionalDirectories": ["../renda-fixa-auth"],
+    "deny": ["Edit(//**/renda-fixa-auth/**)", "Edit(//**/renda-fixa-web/**)"]
+  },
   "hooks": {
     "PreToolUse": [
       {

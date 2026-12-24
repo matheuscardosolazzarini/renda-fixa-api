@@ -1,10 +1,10 @@
 # Roadmap v2 — renda-fixa-api
 
-Atualizado em 23/12/2026.
+Atualizado em 24/12/2026.
 
 ## Objetivo
 
-A v1 (F1 a F6) entregou a API com taxas fixas no `appsettings.json`. A v2 dá o próximo passo: o sistema passa a usar dados de mercado reais, publica sozinho uma imagem testada e ganha testes que provam que os cálculos estão certos. A numeração continua a da v1. A ordem é F7, depois F8, depois F9. A F10 é opcional. A F11 (nuvem na AWS) vem depois da F9 e não depende da F10. A F12 (contrato v2 para o front) também depende só da F9, a F13 (contrato v3) depende da F12, a F14 (endurecimento pós-auditoria) depende da F13, a F15 (variação mensal) da F14, a F16 (mensagens de erro) da F15 e a F17 (correções da auditoria de segurança) da F16.
+A v1 (F1 a F6) entregou a API com taxas fixas no `appsettings.json`. A v2 dá o próximo passo: o sistema passa a usar dados de mercado reais, publica sozinho uma imagem testada e ganha testes que provam que os cálculos estão certos. A numeração continua a da v1. A ordem é F7, depois F8, depois F9. A F10 é opcional. A F11 (nuvem na AWS) vem depois da F9 e não depende da F10. A F12 (contrato v2 para o front) também depende só da F9, a F13 (contrato v3) depende da F12, a F14 (endurecimento pós-auditoria) depende da F13, a F15 (variação mensal) da F14, a F16 (mensagens de erro) da F15, a F17 (correções da auditoria de segurança) da F16 e a F18 (login e carteira por pessoa) da F17.
 
 Como usar este roadmap:
 
@@ -14,12 +14,13 @@ Como usar este roadmap:
 
 ## Como executar uma fase
 
-No Claude Code, rode `/executar-fase` com a fase como argumento (ex.: `/executar-fase F16`). O comando, em `.claude/commands/executar-fase.md`, coordena cinco agentes de `.claude/agents/`:
+No Claude Code, rode `/executar-fase` com a fase como argumento (ex.: `/executar-fase F16`). O comando, em `.claude/commands/executar-fase.md`, coordena seis agentes de `.claude/agents/`:
 
 | Agente | Papel |
 |---|---|
 | `especialista-renda-fixa` | revisa a spec contra as convenções de mercado, escreve os casos de referência dos testes e audita o cálculo implementado |
 | `revisor-arquitetura` | confere camadas, pacotes, escopo, convenções do `CLAUDE.md` e qualidade dos testes |
+| `revisor-seguranca` | em fase de autenticação ou acesso, confere a validação do token e se uma pessoa alcança os dados de outra |
 | `implementador` | implementa passo a passo, sempre com o teste antes do código |
 | `verificador-de-fase` | roda build, testes, cobertura e smoke test e registra cada critério com evidência em `docs/VALIDACAO-Fx.md` |
 | `qa-exploratorio` | usa a API rodando como caixa-preta, procura o que quebra fora da spec e registra os bugs em `docs/QA-Fx.md` |
@@ -48,9 +49,11 @@ flowchart TD
     F15["<b>F15 · Variação mensal</b><br/>CDI e IPCA de cada mês do período"]
     F16["<b>F16 · Mensagens de erro</b><br/>texto para a pessoa, fields e endereço do SGS"]
     F17["<b>F17 · Correções da auditoria de segurança</b><br/>limites de uso, hosts permitidos e importação mais robusta"]
+    F18["<b>F18 · Login e carteira por pessoa</b><br/>token do renda-fixa-auth e dados separados por conta"]
     F14 --> F15
     F15 --> F16
     F16 --> F17
+    F17 --> F18
     style F10 stroke-dasharray: 5 5
 ```
 
@@ -707,6 +710,79 @@ Decisão de 23/12/2026. Revisar todos se a API for publicada de forma permanente
   `NullReferenceException` (23/12/2026).
 - [ ] **API: outros riscos baixos do QA.** Estão em `QA-F17.md`, "Riscos".
 
+## F18 — Login e carteira por pessoa
+
+Decisão de 24/12/2026: a API passa a exigir o token emitido pelo `renda-fixa-auth` (fase A1 dele, concluída), e cada conta
+vê só a própria carteira. As regras são a RN-23 (token), a RN-24 (chaves públicas), a RN-25 (acesso negado por padrão) e a
+RN-26 (carteira por conta) da `ESPECIFICACAO.md`. A RN-22 passa a valer por conta.
+
+### Antes de começar
+
+- [x] RN-23 a RN-26, a mudança da RN-22 e a F18 registradas em `ESPECIFICACAO.md`
+- [x] `/executar-fase` aceita a F18 e chama o `revisor-seguranca`
+- [x] As imagens `3764ab4adb2431aeadfa6afaa70ede52a4a607da` do `renda-fixa-auth` (serviço e `-migrator`) existem no GHCR e
+  baixam sem login
+- [x] `SPEC-F18-EXECUCAO.md` aprovada pelo Matheus em 24/12/2026, com as decisões DP-1 a DP-4 como propostas: números do
+  cache de chaves, 503 também para `kid` desconhecido depois de uma busca que falhou, 401 em rota inexistente sem token e os
+  textos do 401 e do 503
+
+### Fora de escopo
+
+- **Telas de login e proxy no `renda-fixa-web`.** São uma rodada do front. Até lá ele fica preso ao SHA atual da API
+  (`36a1f78`), e o workflow agendado `e2e-latest.yml`, que usa a `latest`, vai falhar.
+- **AWS.** O Terraform da F11 não tem o `renda-fixa-auth`. Com esta versão a API não sobe lá, por falta de
+  `Auth:JwksUrl`, e o smoke do `infra-aws.yml` chama `/api/assets` sem token.
+- Exclusão dos dados quando uma conta é apagada, papéis e carteira compartilhada.
+- Mudança em qualquer valor calculado e qualquer mudança no `renda-fixa-auth`.
+
+### Passos
+
+1. Configuração do `renda-fixa-auth` e cache das chaves públicas.
+2. Validação do token, acesso negado por padrão e testes com cliente autenticado.
+3. Dono do investimento: domínio, coluna e migração.
+4. Leituras por conta nos repositórios e casos de uso, e RN-22 por conta.
+5. `Cache-Control`, Swagger com o token e `FixedIncome.Api.http`.
+6. Compose com o `renda-fixa-auth` e smoke do `release.yml` com token de verdade.
+7. Documentação.
+
+### Critérios de conclusão
+
+- [ ] Um teste percorre todas as rotas registradas: as públicas são exatamente as da RN-25, e as outras respondem 401 sem
+  token. Foi visto falhando com uma rota aberta a mais
+- [ ] Com duas contas, cada rota que recebe id é tentada com o id da outra, em leitura, projeção, alteração, exclusão e
+  registro de depósito: a resposta é idêntica à de um id que não existe, e os dados da outra conta não mudam
+- [ ] Listas, resumo e contagem do teto só enxergam a própria conta
+- [ ] Token vencido, alterado, de outro emissor, outra audiência, outro algoritmo, outro `typ`, sem `kid` e com `sub` que não
+  é GUID recebem 401 com o texto da RN-23
+- [ ] JWKS fora do ar, lento, grande demais e com a chave trocada se comportam como a RN-24, e a API sobe com ele fora
+- [ ] `Auth:JwksUrl`, `Auth:Issuer` ou `Auth:Audience` ausente ou inválido impede a partida com mensagem direta, e o bundle de
+  migração continua rodando só com a connection string
+- [ ] A migração passa num banco vazio, para num banco com investimentos sem mudar nada nele, e a coluna fica obrigatória,
+  indexada e sem valor padrão
+- [ ] O dono não aparece em nenhuma resposta nem no `swagger.json`, e um dono enviado no corpo é ignorado
+- [ ] O token não aparece no log, no nível mais detalhado
+- [ ] Nenhum valor calculado muda: os testes de cálculo passam sem mudança de valor esperado, e a comparação com a imagem da
+  `main`, com os mesmos dados cadastrados nas duas versões, não acha diferença
+- [ ] `docker compose up` sobe a API e o login, e o roteiro do `FixedIncome.Api.http` funciona do login ao resumo
+- [ ] O smoke do `release.yml` exige 401 sem token e 200 com token emitido pela imagem do `renda-fixa-auth`
+- [ ] `dotnet build` sem warning e `dotnet test` verde, com 1827 testes ou mais
+- [ ] Mutation score do Domain continua em 80% ou mais
+
+### Riscos aceitos
+
+| Risco | Motivo |
+|---|---|
+| O .NET 8 não recebe correção de segurança desde 10/11/2026 | Decisão do Matheus de 24/12/2026. A API roda só em `127.0.0.1`. **Rever antes de publicar em nuvem** |
+
+Os outros estão em "Riscos aceitos" da `SPEC-F18-EXECUCAO.md`.
+
+### Pendências da F18
+
+- [ ] **Front: login.** Telas, proxy para o `renda-fixa-auth`, token nas chamadas, tratamento do 401 e do 503, e troca do SHA
+  da API. A stack `rende` precisa ter a carteira apagada antes de receber a migração desta fase.
+- [ ] **AWS: incluir o `renda-fixa-auth`** no Terraform da F11 e no smoke do `infra-aws.yml`.
+- [ ] **Conta apagada.** Os investimentos dela continuam no banco, sem ninguém que os alcance.
+
 ## Definição de pronto (vale para toda tarefa)
 
 Uma tarefa só está concluída quando passa nos sete pontos abaixo, além dos critérios da fase.
@@ -731,4 +807,5 @@ O núcleo da v2 está entregue: F7, F8 e F9 concluídas, com as pendências herd
 - **F14 — Endurecimento pós-auditoria.** Concluída e mergeada (PR #23). Pendências em "Pendências herdadas da F14".
 - **F15 — Variação mensal dos indexadores.** Concluída e mergeada em 15/12/2026 (PR #24), usada na W5 do front. Pendências em "Pendências herdadas da F15".
 - **F16 — Mensagens de erro para a pessoa.** Concluída em 22/12/2026 e mergeada na `main` (PR #25). Pendências em "Pendências herdadas da F16", a começar pela rodada do front para ler `fields`.
-- **F17 — Correções da auditoria de segurança.** Concluída em 23/12/2026 na branch `f17-seguranca`, à espera do PR. Pendências em "Pendências da F17".
+- **F17 — Correções da auditoria de segurança.** Concluída em 23/12/2026 e mergeada na `main` (PR #28). Pendências em "Pendências da F17".
+- **F18 — Login e carteira por pessoa.** Próxima fase a implementar. Spec aprovada em 24/12/2026 (`SPEC-F18-EXECUCAO.md`); falta rodar `/executar-fase F18`, a partir da etapa 4.
