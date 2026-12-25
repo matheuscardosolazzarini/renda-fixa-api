@@ -44,6 +44,8 @@ Os dois são baixos e da fase.
 | R-1 | Quem desiste da atualização e volta ao `36a1f78` lê um aviso do Compose que sugere `--remove-orphans`, e os contêineres do login continuam de pé | Uma frase em "Atualizar um ambiente que já existia", no `EXECUCAO.md` |
 | R-2 | Com `Auth:Issuer` ou `Auth:Audience` errado, todo token bom recebe 401, e o log não diz por quê | Registrar o motivo da recusa, sem nada do token. É mudança de código, com teste, numa rodada própria |
 
+A1, B1, R-1 e R-2 foram resolvidos em 25/12/2026, na rodada de fechamento da F18, como recomendado.
+
 ## Observações
 
 - Com a máquina carregada, o primeiro pedido com token depois de recriar os contêineres levou 22,7 s uma vez. Nos três

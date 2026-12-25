@@ -20,7 +20,7 @@ public static class TokenAuthenticationRegistration
         // A configuração é lida quando o primeiro pedido chega: o bundle de migração monta o host sem
         // as chaves Auth. Vem depois do AddJwtBearer para valer sobre o que ele lê do ambiente.
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<IConfiguration, SigningKeyCache>(Configure);
+            .Configure<IConfiguration, SigningKeyCache, ILoggerFactory>(Configure);
 
         services.AddAuthorization(options => options.FallbackPolicy =
             new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
@@ -28,8 +28,11 @@ public static class TokenAuthenticationRegistration
         return services;
     }
 
-    private static void Configure(JwtBearerOptions options, IConfiguration configuration, SigningKeyCache cache)
+    private static void Configure(
+        JwtBearerOptions options, IConfiguration configuration, SigningKeyCache cache, ILoggerFactory loggerFactory)
     {
+        var logger = loggerFactory.CreateLogger(typeof(TokenAuthenticationRegistration));
+
         // Um endereço de metadados no ambiente faria a biblioteca buscar chaves e emissores por conta própria.
         options.Authority = null;
         options.MetadataAddress = null!;
@@ -50,13 +53,18 @@ public static class TokenAuthenticationRegistration
             ValidIssuer = configuration["Auth:Issuer"],
             ValidAudience = configuration["Auth:Audience"],
             ClockSkew = TimeSpan.Zero,
+            // Lança em vez de devolver lista vazia: sem chave, a biblioteca conferiria o emissor e a audiência
+            // de um token sem assinatura conferida, e um forjado geraria o aviso do WarnAboutConfiguration.
             IssuerSigningKeyResolver = (_, _, kid, _) =>
-                kid is not null && cache.GetCachedKey(kid) is { } key ? [key] : []
+                kid is not null && cache.GetCachedKey(kid) is { } key
+                    ? [key]
+                    : throw new SecurityTokenSignatureKeyNotFoundException()
         };
 
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context => ReadTokenAsync(context, cache),
+            OnAuthenticationFailed = context => WarnAboutConfiguration(context, logger),
             OnTokenValidated = RequireAccount,
             OnChallenge = Challenge
         };
@@ -111,6 +119,25 @@ public static class TokenAuthenticationRegistration
             // O leitor lança tipos variados, e uma exceção aqui viraria 500 com o erro no log.
             return null;
         }
+    }
+
+    // Só um token assinado pelo renda-fixa-auth e dentro do prazo chega à conferência do emissor e da
+    // audiência: um forjado não enche o log. A exceção não é registrada porque a mensagem dela repete o
+    // emissor e a audiência do token.
+    private static Task WarnAboutConfiguration(AuthenticationFailedContext context, ILogger logger)
+    {
+        if (context.Exception is SecurityTokenInvalidIssuerException)
+        {
+            logger.LogWarning(
+                "Token recusado pelo emissor. Confira se Auth:Issuer é igual ao Jwt:Issuer do renda-fixa-auth.");
+        }
+        else if (context.Exception is SecurityTokenInvalidAudienceException)
+        {
+            logger.LogWarning(
+                "Token recusado pela audiência. Confira se Auth:Audience é igual ao Jwt:Audience do renda-fixa-auth.");
+        }
+
+        return Task.CompletedTask;
     }
 
     private static Task RequireAccount(TokenValidatedContext context)
