@@ -89,6 +89,9 @@ Execute-o na raiz do repositório, num terminal bash ou PowerShell (no cmd do Wi
 `${PWD}` pelo caminho da pasta). Em PowerShell, escreva o comando numa só linha. A primeira
 execução baixa a imagem do SDK e os pacotes, e leva alguns minutos.
 
+No Git Bash do Windows, escreva `MSYS_NO_PATHCONV=1` na frente do comando (`MSYS_NO_PATHCONV=1 docker run ...`):
+sem isso, o `/src` vira um caminho do Windows e o contêiner nem começa.
+
 Depois da migration, reinicie a API:
 
 ```bash
@@ -150,7 +153,9 @@ respondem 500 a quem manda um token.
 A migration da F18 não roda enquanto houver investimento ou depósito, porque os que já existem não têm
 dono. **Não há como levar a carteira para a versão nova: é preciso apagá-la.** Quem quer guardá-la não
 deve atualizar. Se o `up` já foi feito, volte o código ao commit `36a1f78` e rode `docker compose up --build
--d` de novo: sem a migration, o banco continua como estava.
+-d` de novo: sem a migration, o banco continua como estava. O aviso de contêineres órfãos que aparece nessa volta é
+esperado: os do login continuam de pé, e `docker stop renda-fixa-api-auth-1 renda-fixa-api-auth-db-1` os para sem
+apagar nenhum volume (se o projeto do Compose tiver outro nome, troque o `renda-fixa-api` do começo).
 
 Para atualizar, nesta ordem:
 
@@ -252,6 +257,8 @@ impedem a API de subir (exit code 1), com o motivo na saída de erro.
 `Jwt:Audience` do serviço de login. O Compose define `Auth__JwksUrl` como
 `http://auth:8080/.well-known/jwks.json`.
 
+- Com `Auth:Issuer` ou `Auth:Audience` errado, todo token do login recebe 401, e um aviso no log da API diz
+  qual das duas conferir.
 - **Fora da rede do Docker, use `https`, a não ser em `localhost`, na mesma máquina.** A API aceita `http`
   porque dentro da rede do Compose não há TLS. Quem consegue alterar o que passa nesse caminho troca as chaves
   e entra em qualquer conta.
@@ -262,6 +269,7 @@ impedem a API de subir (exit code 1), com o motivo na saída de erro.
   de cada busca das chaves vai para o log da API.
 - Uma chave retirada do JWKS continua valendo por até 5 minutos ou, se o login caiu, até a primeira busca
   que der certo depois disso. Reiniciar a API limpa o cache.
+- Os dois avisos de `DataProtection` no log da partida, no contêiner, são esperados: a API não usa essas chaves.
 
 Os tempos do cache de chaves são fixos no código e estão em [Chaves públicas](API.md#chaves-públicas-rn-24).
 

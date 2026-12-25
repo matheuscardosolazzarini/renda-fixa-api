@@ -90,8 +90,8 @@ outra conta e um sem token.
 
 - **Negado por padrão.** Um teste percorre todas as rotas registradas: as públicas precisam ser iguais a uma
   lista fixa, e as outras respondem 401 sem token. Abrir uma rota exige mudar o teste.
-- **Token.** Cada recusa da RN-23 tem, ao lado, um token válido que só difere no campo testado. Outro teste
-  confere que o token não aparece no log.
+- **Token.** Cada recusa da RN-23 tem, ao lado, um token válido que só difere no campo testado. Outros
+  conferem que o token não aparece no log e que só a recusa pelo emissor ou pela audiência gera aviso.
 - **Chaves públicas.** O cache é testado contra um servidor HTTP de verdade, com relógio controlado: serviço
   fora do ar, lento, resposta grande demais, chave trocada e os limites de 5 segundos e de 5 minutos.
 - **Duas contas.** As rotas que recebem id são tentadas com o id da outra conta: a resposta é igual à de um

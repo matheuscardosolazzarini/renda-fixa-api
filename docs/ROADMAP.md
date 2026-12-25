@@ -1,6 +1,6 @@
 # Roadmap v2 — renda-fixa-api
 
-Atualizado em 24/12/2026.
+Atualizado em 25/12/2026.
 
 ## Objetivo
 
@@ -400,7 +400,7 @@ front deixou de mostrá-la.
 - [x] `dotnet build` sem warning e `dotnet test` verde, com 863 testes ou mais (975)
 - [x] Mutation score do Domain continua em 80% ou mais (97,15%)
 
-Status: **concluída** em 27/11/2026, ainda sem commit (975 testes, antes 863;
+Status: **concluída** em 27/11/2026 e mergeada na `main` (PR #21; 975 testes, antes 863;
 `docs/SPEC-F13-EXECUCAO.md`, `docs/VALIDACAO-F13.md`, `docs/QA-F13.md`). O QA comparou a fase com a
 `main` em 1793 rotas, sobre a cópia da carteira, e não achou nenhum campo antigo diferente. Não
 houve bug; dos três riscos, todos de severidade baixa, o risco 1 foi corrigido antes do commit e os
@@ -452,7 +452,7 @@ da F11, e a paginação das listas ficou para uma fase junto com o front, porque
 - [x] `dotnet build` sem warning e `dotnet test` verde, com 975 testes ou mais (1045)
 - [x] Mutation score do Domain continua em 80% ou mais (96,64%)
 
-Status: **concluída** em 08/12/2026, ainda sem commit (1045 testes, antes 975;
+Status: **concluída** em 08/12/2026 e mergeada na `main` (PR #23; 1045 testes, antes 975;
 `docs/SPEC-F14-EXECUCAO.md`, `docs/VALIDACAO-F14.md`, `docs/QA-F14.md`). Primeira fase implementada pelo
 Codex (`/executar-fase-codex`). O QA achou dois 500 que vinham da `main` (aporte contra `DELETE`
 simultâneo e acumulado de IPCA estourado), corrigidos e reexecutados antes do commit.
@@ -508,7 +508,7 @@ entrega a variação mensal pronta, num endpoint novo. Nenhum campo existente mu
 - [x] `dotnet build` sem warning e `dotnet test` verde, com 1045 testes ou mais (1135)
 - [x] Mutation score do Domain continua em 80% ou mais (94,48%)
 
-Status: **concluída** em 15/12/2026, ainda sem commit (1135 testes, antes 1045;
+Status: **concluída** em 15/12/2026 e mergeada na `main` (PR #24; 1135 testes, antes 1045;
 `docs/SPEC-F15-EXECUCAO.md`, `docs/VALIDACAO-F15.md`, `docs/QA-F15.md`). O Matheus decidiu o
 `isPartial` pela variação (no IPCA, sempre falso) e o limite de 120 meses pelas datas pedidas; as
 duas decisões estão na RN-20. As revisões acharam um 500 com `from` perto de `DateOnly.MaxValue`,
@@ -765,12 +765,13 @@ RN-26 (carteira por conta) da `ESPECIFICACAO.md`. A RN-22 passa a valer por cont
   `main`, com os mesmos dados cadastrados nas duas versões, não acha diferença
 - [x] `docker compose up` sobe a API e o login, e o roteiro do `FixedIncome.Api.http` funciona do login ao resumo
 - [x] O smoke do `release.yml` exige 401 sem token e 200 com token emitido pela imagem do `renda-fixa-auth`
-  (provado localmente; a primeira execução no GitHub Actions é a do merge na `main`)
+  (Release #17 verde no GitHub Actions, no merge do PR #29)
 - [x] `dotnet build` sem warning e `dotnet test` verde, com 1827 testes ou mais
 - [x] Mutation score do Domain continua em 80% ou mais
 
-Status: **concluída** em 24/12/2026, ainda sem commit (2113 testes, antes 1827; mutation score do Domain 96,30%). Spec,
-validação e QA em `docs/SPEC-F18-EXECUCAO.md`, `docs/VALIDACAO-F18.md` e `docs/QA-F18.md`.
+Status: **concluída** em 24/12/2026 e mergeada na `main` em 25/12/2026 (PR #29; 2113 testes, antes 1827; mutation score do
+Domain 96,30%). A Release #17, com o smoke novo, ficou verde no GitHub Actions. Spec, validação e QA em
+`docs/SPEC-F18-EXECUCAO.md`, `docs/VALIDACAO-F18.md` e `docs/QA-F18.md`.
 
 ### Riscos aceitos
 
@@ -786,10 +787,10 @@ Os outros estão em "Riscos aceitos" da `SPEC-F18-EXECUCAO.md`.
   da API. A stack `rende` precisa ter a carteira apagada antes de receber a migração desta fase.
 - [ ] **AWS: incluir o `renda-fixa-auth`** no Terraform da F11 e no smoke do `infra-aws.yml`.
 - [ ] **Conta apagada.** Os investimentos dela continuam no banco, sem ninguém que os alcance.
-- [ ] **Primeira execução do `release.yml` no GitHub Actions.** Conferir o smoke novo no merge: rede do runner, mascaramento
-  do token e download das imagens do GHCR.
-- [ ] **Achados baixos do QA.** Migration no Git Bash, aviso de DataProtection, aviso de contêiner órfão ao desistir da
-  atualização e o motivo do 401 no log. Recomendações em `QA-F18.md`.
+- [x] **Primeira execução do `release.yml` no GitHub Actions.** Release #17 verde no merge do PR #29, com o smoke novo.
+- [x] **Achados baixos do QA** (A1, B1, R-1 e R-2 do `QA-F18.md`). Resolvidos na rodada de fechamento, em 25/12/2026: o log
+  aponta `Auth:Issuer` ou `Auth:Audience` quando o 401 vem dela, e o `EXECUCAO.md` explica a migration no Git Bash, os
+  avisos de DataProtection e o de contêineres órfãos.
 - [ ] **Teste instável de causa desconhecida.** `Leitura_que_esperou_na_fila_conta_uma_vez_no_limite_por_minuto` recebeu um 500 uma
   única vez durante a fase, e não se repetiu. O teste agora mostra a exceção se voltar a acontecer.
 
@@ -818,4 +819,4 @@ O núcleo da v2 está entregue: F7, F8 e F9 concluídas, com as pendências herd
 - **F15 — Variação mensal dos indexadores.** Concluída e mergeada em 15/12/2026 (PR #24), usada na W5 do front. Pendências em "Pendências herdadas da F15".
 - **F16 — Mensagens de erro para a pessoa.** Concluída em 22/12/2026 e mergeada na `main` (PR #25). Pendências em "Pendências herdadas da F16", a começar pela rodada do front para ler `fields`.
 - **F17 — Correções da auditoria de segurança.** Concluída em 23/12/2026 e mergeada na `main` (PR #28). Pendências em "Pendências da F17".
-- **F18 — Login e carteira por pessoa.** Concluída em 24/12/2026, ainda sem commit. Pendências em "Pendências da F18", a começar pela rodada de login do front.
+- **F18 — Login e carteira por pessoa.** Concluída em 24/12/2026 e mergeada na `main` (PR #29). Pendências em "Pendências da F18", a começar pela rodada de login do front.

@@ -142,16 +142,16 @@ As demais estão em [docs/API.md](docs/API.md#decisões-de-implementação).
 
 ## Qualidade em números
 
-Medição de 24/12/2026, na F18.
+Medição de 25/12/2026, no fechamento da F18.
 
 | Camada | Testes | Linha | Ramo |
 |---|---|---|---|
 | Domain | 840 | 98,6% | 100% |
 | Application | 267 | 96,0% | 97,3% |
 | Infrastructure | 245 | 97,4% | 97,6% |
-| Api | 753 | 99,7% | 97,8% |
+| Api | 778 | 99,7% | 97,8% |
 | Architecture | 8 | não se aplica | não se aplica |
-| **Total** | **2113** | | |
+| **Total** | **2138** | | |
 
 - **Mutation score do Domain: 96,30%**, com 23 mutantes sobreviventes
   ([validação da F18](docs/VALIDACAO-F18.md)). O Stryker.NET altera o código e confere se algum teste falha;
