@@ -42,10 +42,14 @@ projetada para uma data, já líquida de imposto de renda.
 - Correções da auditoria de segurança (F17): limite de leituras por cliente, teto de depósitos (RN-22),
   limite do corpo do pedido, nomes de host permitidos e importação que preenche lacunas e recusa cotação
   implausível
+- Login e carteira por pessoa (F18): a API exige o token do `renda-fixa-auth` (RN-23 e RN-24), nega por padrão
+  (RN-25) e separa os dados por conta (RN-26)
 
 ### Fora do escopo
 
-- Autenticação e multiusuário
+- Cadastro, senha, sessão e emissão de token, que são do `renda-fixa-auth`
+- Papéis e permissões, e carteira compartilhada entre contas
+- Exclusão dos dados quando a conta é apagada no `renda-fixa-auth`
 - Resgates parciais
 - Marcação a mercado do Tesouro Direto. O valor de um título do Tesouro antes do vencimento é
   sempre o da curva (taxa contratada), e quem exibe deve deixar isso claro (decisão de
@@ -66,6 +70,7 @@ resiliência.
 | Campo | Tipo | Regra |
 |---|---|---|
 | Id | Guid | |
+| OwnerId | Guid | conta dona do investimento (F18, RN-26); obrigatório, nunca muda e não sai nas respostas |
 | Name | string | obrigatório, até 120 caracteres, sem os caracteres recusados pela RN-21 |
 | Issuer | string | obrigatório, até 120 caracteres, sem os caracteres recusados pela RN-21 |
 | AssetType | enum | CDB, LCI, LCA, TreasuryBond |
@@ -85,6 +90,8 @@ em Cdi, e taxa real anual composta com a variação do IPCA em Ipca (RN-10).
 | AssetId | Guid | FK para FixedIncomeAsset |
 | InvestedAmount | decimal | maior que zero |
 | ApplicationDate | DateOnly | entre IssueDate e MaturityDate do título |
+
+O aporte não guarda o dono: ele é da mesma conta do título (RN-26).
 
 **Holiday** (v2) — feriado nacional do calendário ANBIMA.
 
@@ -373,12 +380,52 @@ exceção são os casos que o QA da F16 achou, corrigidos na mesma fase (decisõ
 A partir da F17 há uma resposta 4xx sem envelope: o `Host` fora da lista permitida dá 400 sem corpo, porque
 é recusado antes de o pedido chegar à API ("Hosts permitidos", em decisões técnicas). O motivo vai para o log.
 
-**RN-22 — Teto de depósitos** (v2, F17). A carteira aceita no máximo 1000 depósitos (decisão de
+**RN-22 — Teto de depósitos** (v2, F17; por conta a partir da F18). A carteira de cada conta aceita no máximo 1000 depósitos (decisão de
 23/12/2026), porque cada resumo projeta todos e um depósito não pode ser excluído. O valor pode ser mudado em
 `Portfolio:MaxPositions`; valor inválido impede a API de subir. O depósito que passaria do teto é recusado com 400 e
 mensagem própria (RN-21), sem campo. O teto só vale para o registro: a carteira que já tem mais depósitos
 que ele continua legível, com resumo e projeções. É uma proteção contra volume, e não uma contagem exata:
 depósitos registrados ao mesmo tempo podem passar dele. O limite de escritas por minuto contém esse excesso.
+Os depósitos de uma conta não contam para o teto de outra.
+
+**RN-23 — Token de acesso** (v2, F18). A API não tem login: ela aceita o token emitido pelo `renda-fixa-auth`, no
+cabeçalho `Authorization: Bearer`. Um token vale quando todas as condições abaixo são verdadeiras:
+
+- o cabeçalho traz `alg` igual a `ES256`, `typ` igual a `at+jwt` e um `kid` publicado pelo `renda-fixa-auth`;
+- a assinatura confere com a chave desse `kid`;
+- `iss` e `aud` são os configurados, e `exp` existe e não passou, sem tolerância de relógio;
+- `sub` aparece uma vez só e é um GUID diferente do vazio. Ele é a pessoa: o id da conta.
+
+Sem token, ou com um token que não vale, a resposta é 401 no envelope, sem `fields`, com o texto "Entre na sua conta para
+continuar." (RN-21). O motivo da recusa não sai na resposta. O token nunca vai para o log. Como a validação não consulta o
+`renda-fixa-auth` a cada pedido, um token vale até vencer, no máximo 15 minutos, mesmo depois de a pessoa sair.
+
+**RN-24 — Chaves públicas** (v2, F18). As chaves que conferem a assinatura vêm do JWKS do `renda-fixa-auth`, e ficam em
+cache. A API sobe com ele fora do ar.
+
+Os números e o alcance do 503 são decisões de 24/12/2026.
+
+- O cache vale 5 minutos. Vencido, a API busca de novo antes de aceitar um token; se a busca falha, as chaves em cache continuam
+  valendo até a primeira busca que der certo.
+- Um `kid` que não está no cache provoca uma busca na hora. Entre o fim de uma busca e o começo de outra passam pelo menos
+  5 segundos, para um token inventado não virar enxurrada de pedidos ao `renda-fixa-auth`.
+- Cada busca tem prazo de 3 segundos e resposta de no máximo 64 KB, e não segue redirecionamento.
+- Uma busca que deu certo substitui todas as chaves: um token assinado com uma chave que saiu do JWKS deixa de valer.
+- Quando a API não consegue saber se o token vale, porque não tem nenhuma chave ou porque o `kid` não está no cache e a última
+  busca falhou, a resposta é 503 com `Retry-After`, e não 401: um 401 faria o front encerrar a sessão de quem tem um token
+  bom. O texto é "Não conseguimos confirmar o seu acesso agora. Espere um pouco e tente de novo.".
+
+**RN-25 — Acesso negado por padrão** (v2, F18). Toda rota exige um token válido, a não ser que esteja anotada como
+pública. As públicas são `/health` (`GET` e `HEAD`) e as três rotas de `/api/indexes`, que só têm dado de mercado; elas ignoram um token
+enviado. O Swagger também é público, e só existe em `Development`. Uma rota que não existe, ou um método que a rota não
+aceita, responde 401 para quem não entrou e 404 ou 405 para quem entrou (decisão de 24/12/2026). As respostas das rotas que exigem token, inclusive
+os erros, levam `Cache-Control: no-store`.
+
+**RN-26 — Carteira por conta** (v2, F18). Todo investimento tem um dono, a conta que o cadastrou, e o depósito é do dono do
+investimento. O dono vem sempre do token, nunca do corpo ou da URL, não muda e não aparece em nenhuma resposta. Uma conta só
+lê, altera, exclui, projeta e soma o que é dela, e só registra depósito em investimento dela. O que é de outra conta
+responde exatamente como o que não existe: o mesmo 404, com o mesmo texto e os mesmos campos. Nenhum valor calculado muda
+com a separação.
 
 ## Endpoints
 
@@ -477,7 +524,7 @@ São regras que independem de orquestração e precisam ser testáveis sem infra
 
 | Item | Escolha |
 |---|---|
-| Runtime | .NET 8 |
+| Runtime | .NET 8. O suporte terminou em 10/11/2026, e a versão não recebe mais correção de segurança. O Matheus decidiu manter a API nela (24/12/2026): risco aceito, a rever antes de publicar em nuvem |
 | Banco | PostgreSQL 16 |
 | ORM | Entity Framework Core 8 com Npgsql |
 | Testes | xUnit, padrão AAA, stubs inline |
@@ -499,6 +546,8 @@ São regras que independem de orquestração e precisam ser testáveis sem infra
 | Limite do corpo (v2, F17) | 16 KB (16.384 bytes) para a API inteira, no Kestrel. O padrão do servidor, de 30 MB, não tinha relação com os pedidos da API, de poucas centenas de bytes. Acima dele, o 413 da RN-21 (decisão de 23/12/2026) |
 | Hosts permitidos (v2, F17) | `AllowedHosts` com os nomes locais e `api`, o nome com que o Nginx do front chama a API. A API só responde aos nomes com que é usada. Outro nome entra por variável de ambiente; lista vazia impede a API de subir. Na AWS, a tarefa aceita qualquer `Host`: o health check do ALB usa o IP da tarefa, que não é conhecido antes, e num endereço público a restrição não protege nada (decisão de 23/12/2026) |
 | Endereço do SGS (v2, F16) | Configurável em `Sgs:BaseUrl`, com `https://api.bcb.gov.br/` como padrão (decisão de 21/12/2026). Permite que o ponta a ponta do front use um servidor falso com respostas gravadas, porque a indisponibilidade do Banco Central derruba o CI dele (lacuna L-06 do `renda-fixa-web`). Valor que não seja uma URL absoluta `http` ou `https` impede a API de subir |
+| Validação do token (v2, F18) | `Microsoft.AspNetCore.Authentication.JwtBearer` 8.0.34, com cache próprio das chaves do JWKS: o gerenciador de chaves padrão da biblioteca responde 401 sem nenhuma chave e continua aceitando a chave antiga depois da troca (medido em 24/12/2026). Endereço do JWKS, emissor e audiência vêm de `Auth:JwksUrl`, `Auth:Issuer` e `Auth:Audience`; ausentes ou inválidos impedem a API de subir |
+| Dono dos dados (v2, F18) | Coluna `owner_id` só em `fixed_income_asset`, obrigatória, indexada e sem valor padrão. Nos repositórios, o dono é parâmetro obrigatório de toda leitura, inclusive da contagem de depósitos: esquecer o filtro é erro de compilação. Os dados anteriores à F18 não são atribuídos a ninguém: a migração para se ainda houver algum (decisão de 24/12/2026) |
 | Projeção futura (v2, F12) | Taxa constante: o último CDI diário publicado e, no IPCA, a média geométrica dos últimos 12 meses (decisão de 26/11/2026). As expectativas do Boletim Focus ficaram de fora por exigirem mais uma fonte externa |
 
 Padrões mantidos do projeto: controller herda `ControllerBase` e retorna
@@ -608,6 +657,11 @@ corrigir e testar localmente: custo da projeção de CDI com data futura, limite
 depósitos (RN-22), limite do corpo, hosts permitidos, cancelamento de pedido abandonado e importação mais
 robusta. Nenhum valor calculado muda. Os achados não corrigidos estão no ROADMAP como risco aceito
 (decisão de 23/12/2026). Depende da F16.
+
+**F18 — Login e carteira por pessoa.** A API passa a exigir o token do `renda-fixa-auth` e cada conta passa a ver só a
+própria carteira (RN-23 a RN-26). O teto da RN-22 vale por conta, e nenhum valor calculado muda. As telas e o proxy do
+`renda-fixa-web` ficam para uma rodada dele, e o ambiente da AWS (F11) não sobe com esta versão até incluir o
+`renda-fixa-auth` (decisões de 24/12/2026). Depende da F17 e da A1 do `renda-fixa-auth`.
 
 Passos e critérios de cada fase da v2 estão em `docs/ROADMAP.md`. O detalhamento de execução
 fica em `docs/SPEC-Fx-EXECUCAO.md`, escrito no começo de cada fase.

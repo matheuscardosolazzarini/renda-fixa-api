@@ -30,6 +30,7 @@ public class LayerDependencyTests
             "Microsoft.EntityFrameworkCore",
             "Microsoft.AspNetCore",
             "Microsoft.Extensions",
+            "Microsoft.IdentityModel",
             "Npgsql"
         ];
 
@@ -76,6 +77,7 @@ public class LayerDependencyTests
             ApiNamespace,
             "Microsoft.EntityFrameworkCore",
             "Microsoft.AspNetCore",
+            "Microsoft.IdentityModel",
             "Npgsql"
         ];
 

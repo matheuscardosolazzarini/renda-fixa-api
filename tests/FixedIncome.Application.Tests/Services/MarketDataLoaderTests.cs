@@ -106,6 +106,7 @@ public class MarketDataLoaderTests
             new IndexRate(IndexType.Ipca, new DateOnly(2026, 8, 1), -0.32m),
             new IndexRate(IndexType.Ipca, new DateOnly(2026, 9, 1), 0.82m));
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB IPCA+", "Banco X", AssetType.Cdb, IndexType.Ipca, 6m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2026, 10, 1));

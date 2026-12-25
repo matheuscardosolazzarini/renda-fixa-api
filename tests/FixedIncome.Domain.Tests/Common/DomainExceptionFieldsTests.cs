@@ -27,6 +27,7 @@ public class DomainExceptionFieldsTests
 
         // Act
         var exception = Assert.Throws<DomainException>(() => new FixedIncomeAsset(
+            TestOwner.Id,
             name, issuer, AssetType.Cdb, IndexType.PreFixed, value, Issue, DateOnly.Parse(maturity)));
 
         // Assert
@@ -85,7 +86,7 @@ public class DomainExceptionFieldsTests
     public void Cotacao_de_cdi_ausente_na_projecao_e_marcada_e_nao_aponta_campo()
     {
         // Arrange
-        var asset = new FixedIncomeAsset("CDB", "Banco", AssetType.Cdb, IndexType.Cdi, 100m, Issue, Maturity);
+        var asset = new FixedIncomeAsset(TestOwner.Id, "CDB", "Banco", AssetType.Cdb, IndexType.Cdi, 100m, Issue, Maturity);
         var position = new Position(asset, 1000m, new DateOnly(2025, 6, 2));
 
         // Act
@@ -170,5 +171,5 @@ public class DomainExceptionFieldsTests
             : IndexAccumulation.Ipca(market, from, to);
 
     private static FixedIncomeAsset CreateAsset() =>
-        new("CDB", "Banco", AssetType.Cdb, IndexType.PreFixed, 10m, Issue, Maturity);
+        new(TestOwner.Id, "CDB", "Banco", AssetType.Cdb, IndexType.PreFixed, 10m, Issue, Maturity);
 }

@@ -8,7 +8,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IGetPositionProjectionUseCase
 {
-    Task<ApiResponse<PositionProjectionResponse>> ExecuteAsync(Guid positionId, DateOnly? referenceDate, CancellationToken cancellationToken = default);
+    Task<ApiResponse<PositionProjectionResponse>> ExecuteAsync(Guid ownerId, Guid positionId, DateOnly? referenceDate, CancellationToken cancellationToken = default);
 }
 
 public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
@@ -30,9 +30,9 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
         _timeProvider = timeProvider;
     }
 
-    public async Task<ApiResponse<PositionProjectionResponse>> ExecuteAsync(Guid positionId, DateOnly? referenceDate, CancellationToken cancellationToken = default)
+    public async Task<ApiResponse<PositionProjectionResponse>> ExecuteAsync(Guid ownerId, Guid positionId, DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
-        var position = await _positionRepository.GetByIdAsync(positionId, cancellationToken);
+        var position = await _positionRepository.GetByIdAsync(ownerId, positionId, cancellationToken);
 
         if (position is null)
         {
@@ -40,7 +40,7 @@ public class GetPositionProjectionUseCase : IGetPositionProjectionUseCase
                 "Não encontramos este depósito.", $"Posição com id {positionId} não encontrada.");
         }
 
-        var asset = await _assetRepository.GetByIdAsync(position.AssetId, cancellationToken);
+        var asset = await _assetRepository.GetByIdAsync(ownerId, position.AssetId, cancellationToken);
 
         if (asset is null)
         {

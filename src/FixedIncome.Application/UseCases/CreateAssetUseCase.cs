@@ -9,7 +9,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface ICreateAssetUseCase
 {
-    Task<ApiResponse<AssetResponse>> ExecuteAsync(CreateAssetRequest request);
+    Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid ownerId, CreateAssetRequest request);
 }
 
 public class CreateAssetUseCase : ICreateAssetUseCase
@@ -21,7 +21,7 @@ public class CreateAssetUseCase : ICreateAssetUseCase
         _repository = repository;
     }
 
-    public async Task<ApiResponse<AssetResponse>> ExecuteAsync(CreateAssetRequest request)
+    public async Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid ownerId, CreateAssetRequest request)
     {
         if (!EnumName.TryParse<AssetType>(request.AssetType, out var assetType))
         {
@@ -38,6 +38,7 @@ public class CreateAssetUseCase : ICreateAssetUseCase
         try
         {
             var asset = new FixedIncomeAsset(
+                ownerId,
                 request.Name,
                 request.Issuer,
                 assetType,

@@ -23,13 +23,28 @@ public class CreateAssetUseCaseTests
         var request = CriarRequestValido();
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(201, response.StatusCode);
         Assert.True(response.Success);
         Assert.NotNull(repository.AssetAdicionado);
         Assert.Equal("CDB Banco X", response.Data!.Name);
+    }
+
+    [Fact]
+    public async Task Titulo_e_criado_para_a_conta_que_pediu_o_cadastro()
+    {
+        // Arrange
+        var repository = new FixedIncomeAssetRepositoryStub();
+        var useCase = new CreateAssetUseCase(repository);
+        var ownerId = Guid.NewGuid();
+
+        // Act
+        await useCase.ExecuteAsync(ownerId, CriarRequestValido());
+
+        // Assert
+        Assert.Equal(ownerId, repository.AssetAdicionado!.OwnerId);
     }
 
     [Fact]
@@ -41,7 +56,7 @@ public class CreateAssetUseCaseTests
         var request = CriarRequestValido() with { AssetType = "Inexistente" };
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -57,7 +72,7 @@ public class CreateAssetUseCaseTests
         var request = CriarRequestValido() with { IndexType = "Inexistente" };
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -73,7 +88,7 @@ public class CreateAssetUseCaseTests
         var request = CriarRequestValido() with { Rate = 0m };
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -94,7 +109,7 @@ public class CreateAssetUseCaseTests
         var request = CriarRequestValido() with { AssetType = assetType, IndexType = indexType };
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -114,7 +129,7 @@ public class CreateAssetUseCaseTests
         var request = CriarRequestValido() with { IndexType = indexType, Rate = rate };
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(201, response.StatusCode);
@@ -133,7 +148,7 @@ public class CreateAssetUseCaseTests
         var request = CriarRequestValido() with { IndexType = indexType, Rate = rate };
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -151,7 +166,7 @@ public class CreateAssetUseCaseTests
         var request = CriarRequestValido() with { Rate = decimal.Parse(rate) };
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -169,7 +184,7 @@ public class CreateAssetUseCaseTests
         var request = CriarRequestValido() with { Rate = 12.123456789m };
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -181,10 +196,10 @@ public class CreateAssetUseCaseTests
     {
         public FixedIncomeAsset? AssetAdicionado { get; private set; }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<FixedIncomeAsset>()));
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<FixedIncomeAsset?>(null);
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult<FixedIncomeAsset?>(null));
 
         public Task AddAsync(FixedIncomeAsset asset)
         {

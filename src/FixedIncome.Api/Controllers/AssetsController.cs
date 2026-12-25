@@ -1,3 +1,4 @@
+using FixedIncome.Api.Authentication;
 using FixedIncome.Application.Common;
 using FixedIncome.Application.DTOs;
 using FixedIncome.Application.UseCases;
@@ -38,7 +39,7 @@ public class AssetsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<AssetResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Create([FromBody] CreateAssetRequest request)
     {
-        var response = await _createAssetUseCase.ExecuteAsync(request);
+        var response = await _createAssetUseCase.ExecuteAsync(User.GetAccountId(), request);
         return StatusCode(response.StatusCode, response);
     }
 
@@ -47,7 +48,7 @@ public class AssetsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<IEnumerable<AssetResponse>>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetAll()
     {
-        var response = await _getAllAssetsUseCase.ExecuteAsync();
+        var response = await _getAllAssetsUseCase.ExecuteAsync(User.GetAccountId());
         return StatusCode(response.StatusCode, response);
     }
 
@@ -57,7 +58,7 @@ public class AssetsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<AssetResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetById(Guid id)
     {
-        var response = await _getAssetByIdUseCase.ExecuteAsync(id);
+        var response = await _getAssetByIdUseCase.ExecuteAsync(User.GetAccountId(), id);
         return StatusCode(response.StatusCode, response);
     }
 
@@ -68,7 +69,7 @@ public class AssetsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<AssetProjectionResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetProjection(Guid id, [FromQuery] DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
-        var response = await _getAssetProjectionUseCase.ExecuteAsync(id, referenceDate, cancellationToken);
+        var response = await _getAssetProjectionUseCase.ExecuteAsync(User.GetAccountId(), id, referenceDate, cancellationToken);
         return StatusCode(response.StatusCode, response);
     }
 
@@ -80,7 +81,7 @@ public class AssetsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<AssetResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateAssetRequest request)
     {
-        var response = await _updateAssetUseCase.ExecuteAsync(id, request);
+        var response = await _updateAssetUseCase.ExecuteAsync(User.GetAccountId(), id, request);
         return StatusCode(response.StatusCode, response);
     }
 
@@ -92,7 +93,7 @@ public class AssetsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Delete(Guid id)
     {
-        var response = await _deleteAssetUseCase.ExecuteAsync(id);
+        var response = await _deleteAssetUseCase.ExecuteAsync(User.GetAccountId(), id);
 
         // 204 não admite corpo: escrever o envelope lançaria InvalidOperationException.
         if (response.StatusCode == StatusCodes.Status204NoContent)

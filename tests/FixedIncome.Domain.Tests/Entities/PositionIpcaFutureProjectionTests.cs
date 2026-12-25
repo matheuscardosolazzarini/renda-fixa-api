@@ -228,6 +228,6 @@ public class PositionIpcaFutureProjectionTests
     }
 
     private static FixedIncomeAsset CriarAsset() =>
-        new("CDB IPCA+", "Banco X", AssetType.Cdb, IndexType.Ipca, 6m,
+        new(TestOwner.Id, "CDB IPCA+", "Banco X", AssetType.Cdb, IndexType.Ipca, 6m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
 }

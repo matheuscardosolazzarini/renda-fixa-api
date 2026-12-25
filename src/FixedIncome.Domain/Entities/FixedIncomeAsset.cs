@@ -14,6 +14,9 @@ public class FixedIncomeAsset : BaseEntity
     public const decimal CdiRateLimit = 500m;
     public const int RateDecimalPlaces = 6;
 
+    // RN-26: a conta que cadastrou. Sem setter: o dono nunca muda.
+    public Guid OwnerId { get; }
+
     // Stryker disable once String : valor inicial sempre sobrescrito pelo construtor público e, na materialização do EF, pela coluna name (IsRequired); não é observável
     public string Name { get; private set; } = string.Empty;
     // Stryker disable once String : valor inicial sempre sobrescrito pelo construtor público e, na materialização do EF, pela coluna issuer (IsRequired); não é observável
@@ -25,6 +28,7 @@ public class FixedIncomeAsset : BaseEntity
     public DateOnly MaturityDate { get; private set; }
 
     public FixedIncomeAsset(
+        Guid ownerId,
         string name,
         string issuer,
         AssetType assetType,
@@ -33,8 +37,15 @@ public class FixedIncomeAsset : BaseEntity
         DateOnly issueDate,
         DateOnly maturityDate)
     {
+        // Sem campo: o dono vem do token, e não do pedido.
+        if (ownerId == Guid.Empty)
+        {
+            throw new DomainException("Não identificamos a conta dona deste investimento.");
+        }
+
         EnsureValid(name, issuer, indexType, rate, issueDate, maturityDate);
 
+        OwnerId = ownerId;
         Name = name;
         Issuer = issuer;
         AssetType = assetType;

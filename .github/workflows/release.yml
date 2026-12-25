@@ -104,6 +104,8 @@ jobs:
       REPOSITORY: ${{ github.repository }}
       # Banco descartável do smoke: a senha literal não é segredo, o service container morre com o job.
       SMOKE_CONNECTION: "Host=localhost;Port=5432;Database=smoke;Username=smoke;Password=smoke"
+      # Banco do serviço de login no mesmo PostgreSQL; a imagem de migração dele o cria.
+      SMOKE_AUTH_CONNECTION: "Host=localhost;Port=5432;Database=smoke_auth;Username=smoke;Password=smoke;GSS Encryption Mode=Disable"
     # PostgreSQL limpo para o smoke; o pg_isready segura o início dos passos até o banco aceitar conexões.
     services:
       postgres:
@@ -183,6 +185,30 @@ jobs:
             -e ConnectionStrings__DefaultConnection="$SMOKE_CONNECTION" \
             "$IMAGE:$COMMIT_SHA-migrator"
 
+      # A API exige o token do renda-fixa-auth (F18). O SHA da imagem dele mora só no docker-compose.yml:
+      # o smoke prova a mesma versão que o ambiente local usa, e falha se o arquivo tiver nenhum ou mais de um.
+      # O cadastro aberto e a chave gerada na partida só valem aqui, num runner descartável, e no Compose local.
+      - name: Smoke - subir o serviço de login
+        run: |
+          tags=$(grep -oE '^[[:space:]]*image:[[:space:]]*ghcr\.io/matheuscardosolazzarini/renda-fixa-auth:[^[:space:]]+' docker-compose.yml \
+            | sed -E 's/.*renda-fixa-auth://; s/-migrator$//' | sort -u)
+          if [[ ! "$tags" =~ ^[0-9a-f]{40}$ ]]; then
+            found=${tags:-nenhum}
+            echo "::error::O docker-compose.yml precisa fixar o renda-fixa-auth em exatamente um SHA. Encontrado: ${found//$'\n'/, }"
+            exit 1
+          fi
+          auth_image="ghcr.io/matheuscardosolazzarini/renda-fixa-auth:$tags"
+          docker run --rm --network host \
+            -e ConnectionStrings__DefaultConnection="$SMOKE_AUTH_CONNECTION" \
+            "$auth_image-migrator"
+          docker run -d --name auth --network host \
+            -e ASPNETCORE_URLS=http://127.0.0.1:8082 \
+            -e ConnectionStrings__DefaultConnection="$SMOKE_AUTH_CONNECTION" \
+            -e SigningKey__Path=/var/lib/rende-auth/signing-key.pem \
+            -e SigningKey__GenerateIfMissing=true \
+            -e Registration__Enabled=true \
+            "$auth_image"
+
       # Remove a cópia local e baixa do GHCR: sem isso o `docker run` usaria o cache do build e não
       # provaria o que está no registro. `--network host` deixa a API alcançar o PostgreSQL do service
       # container em localhost. A importação de índices fica desligada porque chamaria o Banco Central.
@@ -193,38 +219,66 @@ jobs:
           docker run -d --name api --network host \
             -e ConnectionStrings__DefaultConnection="$SMOKE_CONNECTION" \
             -e IndexRatesImport__Enabled=false \
+            -e Auth__JwksUrl=http://127.0.0.1:8082/.well-known/jwks.json \
             "$IMAGE:$COMMIT_SHA"
 
-      # Prazo real de 60 s medido pelo relógio do shell ($SECONDS), e não pelo número de voltas:
-      # cada tentativa leva no máximo 2 s (--max-time), então o laço termina em até ~62 s.
-      - name: Smoke - esperar a API responder
+      # Prazo real de 60 s por serviço, medido pelo relógio do shell ($SECONDS), e não pelo número de
+      # voltas: cada tentativa leva no máximo 2 s (--max-time), então cada laço termina em até ~62 s.
+      - name: Smoke - esperar a API e o login responderem
         run: |
-          start=$SECONDS
-          end=$((SECONDS+60))
-          while [ "$SECONDS" -lt "$end" ]; do
-            if curl --silent --max-time 2 --output /dev/null --fail http://localhost:8080/health; then
-              echo "API respondeu 200 em /health após $((SECONDS-start))s"
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "API não respondeu 200 em /health no prazo de 60s"
-          exit 1
+          wait_for() {
+            local start=$SECONDS
+            local end=$((SECONDS+60))
+            while [ "$SECONDS" -lt "$end" ]; do
+              if curl --silent --max-time 2 --output /dev/null --fail "$1"; then
+                echo "$1 respondeu 200 após $((SECONDS-start))s"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "$1 não respondeu 200 no prazo de 60s"
+            return 1
+          }
+          wait_for http://localhost:8080/health
+          wait_for http://127.0.0.1:8082/health
 
-      # /health não consulta o banco; o /api/assets é que prova a conexão e as migrations aplicadas.
-      - name: Smoke - exigir 200 em /health e /api/assets
+      - name: Smoke - exigir 200 em /health e 401 em /api/assets sem token
         run: |
-          curl --silent --show-error --fail http://localhost:8080/health
+          curl --silent --show-error --fail --max-time 30 http://localhost:8080/health
           echo
-          curl --silent --show-error --fail --output /dev/null --write-out '/api/assets -> %{http_code}\n' http://localhost:8080/api/assets
+          status=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/assets)
+          echo "/api/assets sem token -> $status"
+          [ "$status" = "401" ]
 
-      - name: Smoke - logs da API (em caso de falha)
+      # /health não consulta o banco; o 200 em /api/assets é que prova a conexão, as migrations aplicadas e a
+      # validação do token. Senha e token vão mascarados e nunca na linha de comando do curl (stdin e arquivo).
+      - name: Smoke - exigir 200 em /api/assets com o token de uma conta nova
+        run: |
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          status=$(printf '{"email":"smoke@example.com","password":"%s"}' "$password" \
+            | curl --silent --show-error --max-time 30 --output "$dir/register.json" --write-out '%{http_code}' \
+                --header 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8082/api/auth/register)
+          echo "cadastro -> $status"
+          [ "$status" = "201" ]
+          token=$(jq --exit-status --raw-output .data.accessToken "$dir/register.json")
+          echo "::add-mask::$token"
+          printf 'Authorization: Bearer %s\n' "$token" > "$dir/header"
+          status=$(curl --silent --show-error --max-time 30 --header @"$dir/header" --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/assets)
+          echo "/api/assets com token -> $status"
+          [ "$status" = "200" ]
+
+      - name: Smoke - logs da API e do login (em caso de falha)
         if: failure()
-        run: docker logs api || echo "contêiner api não foi criado"
+        run: |
+          docker logs api || echo "contêiner api não foi criado"
+          docker logs auth || echo "contêiner auth não foi criado"
 
-      - name: Smoke - remover contêiner
+      - name: Smoke - remover contêineres
         if: always()
-        run: docker rm --force api
+        run: docker rm --force api auth
 
       # Trava do `latest`: só a main move a tag, e só se este commit ainda for o topo da main no remoto
       # agora. Sem isso, um re-run (ou dispatch) de execução antiga empurraria a `latest` para trás.

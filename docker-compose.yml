@@ -29,8 +29,59 @@ services:
       ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=fixedincome;Username=fixedincome;Password=fixedincome"
       # Uso local e testes ponta a ponta do front; o padrão da API é 30.
       RateLimiting__WritesPerMinute: "1000"
+      # Sem depends_on do auth de propósito: a API sobe sem o login, e só as rotas protegidas respondem 503 (RN-24).
+      Auth__JwksUrl: http://auth:8080/.well-known/jwks.json
     ports:
       - "127.0.0.1:8080:8080"
 
+  # Login local (renda-fixa-auth), com banco separado do da API. As imagens são fixadas pelo SHA, atualizado à mão;
+  # o smoke do release.yml lê o SHA daqui.
+  auth-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: rende_auth
+      POSTGRES_USER: rende_auth
+      POSTGRES_PASSWORD: rende_auth
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Pelo -h: na criação do banco há um servidor provisório que só atende pelo socket, e a migração não o alcança.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rende_auth -d rende_auth"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  auth-migrator:
+    image: ghcr.io/matheuscardosolazzarini/renda-fixa-auth:3764ab4adb2431aeadfa6afaa70ede52a4a607da-migrator
+    # O bundle é linux-x64.
+    platform: linux/amd64
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=auth-db;Port=5432;Database=rende_auth;Username=rende_auth;Password=rende_auth;GSS Encryption Mode=Disable"
+
+  # O nome do serviço precisa ser `auth`: é o Host que o serviço de login aceita.
+  auth:
+    image: ghcr.io/matheuscardosolazzarini/renda-fixa-auth:3764ab4adb2431aeadfa6afaa70ede52a4a607da
+    depends_on:
+      auth-migrator:
+        condition: service_completed_successfully
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=auth-db;Port=5432;Database=rende_auth;Username=rende_auth;Password=rende_auth;GSS Encryption Mode=Disable"
+      SigningKey__Path: /var/lib/rende-auth/signing-key.pem
+      # Daqui para baixo, só no Compose local: fora dele a chave é criada por quem instala e o cadastro é fechado.
+      SigningKey__GenerateIfMissing: "true"
+      Registration__Enabled: "true"
+      # Valores PÚBLICOS, de demonstração: qualquer pessoa que leia o repositório entra com eles.
+      DemoUser__Email: demo@example.com
+      DemoUser__Password: rende-demonstracao
+    ports:
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - auth-signing-key:/var/lib/rende-auth
+
 volumes:
   fixedincome-db-data:
+  auth-db-data:
+  auth-signing-key:

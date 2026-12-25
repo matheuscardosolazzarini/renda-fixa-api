@@ -18,6 +18,7 @@ public class FixedIncomeAssetTests
 
         // Act
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m, issueDate, maturityDate);
 
         // Assert
@@ -28,6 +29,62 @@ public class FixedIncomeAssetTests
         Assert.Equal(12m, asset.Rate);
         Assert.Equal(issueDate, asset.IssueDate);
         Assert.Equal(maturityDate, asset.MaturityDate);
+    }
+
+    [Fact]
+    public void Investimento_guarda_a_conta_dona()
+    {
+        // Arrange
+        var ownerId = Guid.NewGuid();
+
+        // Act
+        var asset = new FixedIncomeAsset(ownerId, "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m,
+            new DateOnly(2024, 1, 1), new DateOnly(2026, 1, 1));
+
+        // Assert
+        Assert.Equal(ownerId, asset.OwnerId);
+    }
+
+    [Fact]
+    public void Investimento_sem_conta_dona_e_rejeitado_sem_apontar_campo_do_pedido()
+    {
+        // Arrange
+        var ownerId = Guid.Empty;
+
+        // Act
+        Action act = () => new FixedIncomeAsset(ownerId, "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m,
+            new DateOnly(2024, 1, 1), new DateOnly(2026, 1, 1));
+
+        // Assert
+        var exception = Assert.Throws<DomainException>(act);
+        Assert.Equal("Não identificamos a conta dona deste investimento.", exception.Message);
+        Assert.Empty(exception.Fields);
+    }
+
+    [Fact]
+    public void Alteracao_do_investimento_mantem_a_conta_dona()
+    {
+        // Arrange
+        var asset = CriarAsset(IndexType.PreFixed, rate: 12m);
+
+        // Act
+        asset.Update("Outro nome", "Outro banco", 13m, asset.IssueDate, asset.MaturityDate, hasPositions: false);
+
+        // Assert
+        Assert.Equal(TestOwner.Id, asset.OwnerId);
+    }
+
+    [Fact]
+    public void Conta_dona_nao_pode_ser_trocada_depois_da_criacao()
+    {
+        // Arrange
+        var type = typeof(FixedIncomeAsset);
+
+        // Act
+        var property = type.GetProperty(nameof(FixedIncomeAsset.OwnerId))!;
+
+        // Assert
+        Assert.False(property.CanWrite);
     }
 
     [Theory]
@@ -41,6 +98,7 @@ public class FixedIncomeAssetTests
 
         // Act
         Action act = () => new FixedIncomeAsset(
+            TestOwner.Id,
             name, "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m, issueDate, maturityDate);
 
         // Assert
@@ -57,6 +115,7 @@ public class FixedIncomeAssetTests
 
         // Act
         Action act = () => new FixedIncomeAsset(
+            TestOwner.Id,
             name, "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m, issueDate, maturityDate);
 
         // Assert
@@ -74,6 +133,7 @@ public class FixedIncomeAssetTests
 
         // Act
         Action act = () => new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", issuer, AssetType.Cdb, IndexType.PreFixed, 12m, issueDate, maturityDate);
 
         // Assert
@@ -90,6 +150,7 @@ public class FixedIncomeAssetTests
 
         // Act
         Action act = () => new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", issuer, AssetType.Cdb, IndexType.PreFixed, 12m, issueDate, maturityDate);
 
         // Assert
@@ -107,6 +168,7 @@ public class FixedIncomeAssetTests
 
         // Act
         Action act = () => new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, rate, issueDate, maturityDate);
 
         // Assert
@@ -124,6 +186,7 @@ public class FixedIncomeAssetTests
 
         // Act
         Action act = () => new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m, issueDate, maturityDate);
 
         // Assert
@@ -514,6 +577,7 @@ public class FixedIncomeAssetTests
 
         // Act
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             name, "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m, new DateOnly(2024, 1, 1), new DateOnly(2026, 1, 1));
 
         // Assert
@@ -528,6 +592,7 @@ public class FixedIncomeAssetTests
 
         // Act
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", issuer, AssetType.Cdb, IndexType.PreFixed, 12m, new DateOnly(2024, 1, 1), new DateOnly(2026, 1, 1));
 
         // Assert
@@ -600,6 +665,7 @@ public class FixedIncomeAssetTests
 
         // Act
         Action act = () => new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m, date, date);
 
         // Assert
@@ -630,6 +696,7 @@ public class FixedIncomeAssetTests
         string issuer = "Emissor Teste")
     {
         return new FixedIncomeAsset(
+            TestOwner.Id,
             name,
             issuer,
             assetType,

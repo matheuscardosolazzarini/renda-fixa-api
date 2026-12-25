@@ -181,7 +181,7 @@ public class ErrorMessageRulesClientTests(PostgreSqlFixture postgres) : ApiTestB
 
     private sealed class OldMessageUseCaseStub : IGetAllAssetsUseCase
     {
-        public Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync() =>
+        public Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync(Guid ownerId) =>
             Task.FromResult(ApiResponse<IEnumerable<AssetResponse>>.BadRequest("Rate deve ser maior que zero."));
     }
 }

@@ -14,6 +14,7 @@ public class PositionNetYieldTests
         // Arrange: caso 1a. 13 DU, fator 1,10^(13/252), bruto 1.004,93, IOF 30% de 4,93 = 1,48,
         // IR 22,5% sobre 3,45 = 0,78, líquido 1.002,67.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Pré", "Emissor Teste", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1000m, new DateOnly(2025, 4, 1));
@@ -40,6 +41,7 @@ public class PositionNetYieldTests
         };
         var market = Create(new DateOnly(2026, 11, 19), rates);
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB CDI", "Emissor Teste", AssetType.Cdb, IndexType.Cdi, percentOfCdi,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var position = new Position(asset, 1000m, new DateOnly(2026, 11, 16));
@@ -61,6 +63,7 @@ public class PositionNetYieldTests
         // nem IR, mas as alíquotas saem pela tabela (28 dias corridos: IOF 6%, IR 22,5%).
         var market = Create(Ipca("2026-08-01", -0.32m));
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB IPCA+", "Emissor Teste", AssetType.Cdb, IndexType.Ipca, 2m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var position = new Position(asset, 1000m, new DateOnly(2026, 8, 3));
@@ -85,6 +88,7 @@ public class PositionNetYieldTests
         // Arrange: caso 2b. Referência igual ao aporte: nenhum dia útil decorrido, bruto 1.000,00.
         var market = Create(Ipca("2026-08-01", -0.32m));
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB IPCA+", "Emissor Teste", AssetType.Cdb, IndexType.Ipca, 2m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var position = new Position(asset, 1000m, new DateOnly(2026, 8, 3));
@@ -110,6 +114,7 @@ public class PositionNetYieldTests
         // Arrange: caso 5 em d = 21. Mesmo prazo e fator do caso 1a (bruto 1.004,93); a LCI paga IOF
         // de 30% sobre 4,93 = 1,48, a LCA não paga; as duas são isentas de IR.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "Título isento", "Emissor Teste", assetType, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 4, 1));
         var position = new Position(asset, 1000m, new DateOnly(2025, 4, 1));

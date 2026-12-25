@@ -21,12 +21,31 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
         var repositoryDeLeitura = new FixedIncomeAssetRepository(contextoDeLeitura);
 
         // Act
-        var result = await repositoryDeLeitura.GetByIdAsync(asset.Id);
+        var result = await repositoryDeLeitura.GetByIdAsync(TestOwner.Id, asset.Id);
 
         // Assert
         Assert.NotNull(result);
         Assert.Equal(asset.Id, result!.Id);
         Assert.Equal(asset.Name, result.Name);
+    }
+
+    [Fact]
+    public async Task Conta_dona_faz_ida_e_volta_pelo_banco_na_coluna_owner_id()
+    {
+        // Arrange
+        var asset = CriarTitulo();
+        await new FixedIncomeAssetRepository(Context).AddAsync(asset);
+        using var contextoDeLeitura = CriarContexto();
+
+        // Act
+        var result = await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(TestOwner.Id, asset.Id);
+        var column = await contextoDeLeitura.Database
+            .SqlQuery<Guid>($"SELECT owner_id AS \"Value\" FROM fixed_income_asset WHERE id = {asset.Id}")
+            .SingleAsync();
+
+        // Assert
+        Assert.Equal(TestOwner.Id, result!.OwnerId);
+        Assert.Equal(TestOwner.Id, column);
     }
 
     [Fact]
@@ -36,7 +55,7 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
         var repository = new FixedIncomeAssetRepository(Context);
 
         // Act
-        var result = await repository.GetByIdAsync(Guid.NewGuid());
+        var result = await repository.GetByIdAsync(TestOwner.Id, Guid.NewGuid());
 
         // Assert
         Assert.Null(result);
@@ -55,7 +74,7 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
         var repositoryDeLeitura = new FixedIncomeAssetRepository(contextoDeLeitura);
 
         // Act
-        var result = (await repositoryDeLeitura.GetAllAsync()).ToList();
+        var result = (await repositoryDeLeitura.GetAllAsync(TestOwner.Id)).ToList();
 
         // Assert
         Assert.Equal(new[] { "CDB A", "CDB B", "CDB C" }, result.Select(a => a.Name));
@@ -81,7 +100,7 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
 
         // Assert
         using var contextoDeLeitura = CriarContexto();
-        var result = await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(asset.Id);
+        var result = await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(TestOwner.Id, asset.Id);
         Assert.Equal("CDB Banco X Atualizado", result!.Name);
     }
 
@@ -94,14 +113,14 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
 
         using var contextoDeRemocao = CriarContexto();
         var repositoryDeRemocao = new FixedIncomeAssetRepository(contextoDeRemocao);
-        var carregado = await repositoryDeRemocao.GetByIdAsync(asset.Id);
+        var carregado = await repositoryDeRemocao.GetByIdAsync(TestOwner.Id, asset.Id);
 
         // Act
         await repositoryDeRemocao.DeleteAsync(carregado!);
 
         // Assert
         using var contextoDeLeitura = CriarContexto();
-        var result = await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(asset.Id);
+        var result = await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(TestOwner.Id, asset.Id);
         Assert.Null(result);
     }
 
@@ -113,13 +132,13 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
         const decimal taxa = 999_999_999_999.123456m;
         var assetId = Guid.NewGuid();
         await Context.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO fixed_income_asset (id, name, issuer, asset_type, index_type, rate, issue_date, maturity_date)
-            VALUES ({assetId}, 'Tesouro IPCA+ 2031', 'Banco Y', 'TreasuryBond', 'Ipca', {taxa}, DATE '2024-02-29', DATE '2031-12-31')
+            INSERT INTO fixed_income_asset (id, owner_id, name, issuer, asset_type, index_type, rate, issue_date, maturity_date)
+            VALUES ({assetId}, {TestOwner.Id}, 'Tesouro IPCA+ 2031', 'Banco Y', 'TreasuryBond', 'Ipca', {taxa}, DATE '2024-02-29', DATE '2031-12-31')
             """);
         using var contextoDeLeitura = CriarContexto();
 
         // Act
-        var result = await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(assetId);
+        var result = await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(TestOwner.Id, assetId);
 
         // Assert
         Assert.NotNull(result);
@@ -135,6 +154,7 @@ public class FixedIncomeAssetRepositoryTests(PostgreSqlFixture fixture) : Reposi
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "Tesouro IPCA+ 2031",
             "Banco Y",
             AssetType.TreasuryBond,

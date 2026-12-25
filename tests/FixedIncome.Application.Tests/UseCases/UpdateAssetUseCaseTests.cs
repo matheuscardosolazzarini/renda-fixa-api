@@ -11,6 +11,7 @@ public class UpdateAssetUseCaseTests
     private static FixedIncomeAsset CriarTitulo(IndexType indexType = IndexType.PreFixed)
     {
         return new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, indexType, 12m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
     }
@@ -27,7 +28,7 @@ public class UpdateAssetUseCaseTests
             "Novo Nome", "Novo Emissor", 15m, new DateOnly(2025, 2, 1), new DateOnly(2028, 1, 1));
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, request);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -46,7 +47,7 @@ public class UpdateAssetUseCaseTests
             "Novo Nome", "Novo Emissor", 15m, new DateOnly(2025, 2, 1), new DateOnly(2028, 1, 1));
 
         // Act
-        var response = await useCase.ExecuteAsync(Guid.NewGuid(), request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, Guid.NewGuid(), request);
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -63,7 +64,7 @@ public class UpdateAssetUseCaseTests
         var request = new UpdateAssetRequest("Novo", asset.Issuer, asset.Rate, asset.IssueDate, asset.MaturityDate);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, request);
 
         // Assert
         Assert.Equal(409, response.StatusCode);
@@ -83,7 +84,7 @@ public class UpdateAssetUseCaseTests
             asset.Name, asset.Issuer, asset.Rate, asset.IssueDate.AddDays(1), asset.MaturityDate);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -102,7 +103,7 @@ public class UpdateAssetUseCaseTests
             string.Empty, asset.Issuer, asset.Rate, asset.IssueDate, asset.MaturityDate);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -122,7 +123,7 @@ public class UpdateAssetUseCaseTests
             asset.Name, asset.Issuer, rate, asset.IssueDate, asset.MaturityDate);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, request);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -142,7 +143,7 @@ public class UpdateAssetUseCaseTests
         var request = new UpdateAssetRequest(asset.Name, asset.Issuer, rate, asset.IssueDate, asset.MaturityDate);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -162,7 +163,7 @@ public class UpdateAssetUseCaseTests
             asset.Name, asset.Issuer, decimal.Parse(rate), asset.IssueDate, asset.MaturityDate);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -182,7 +183,7 @@ public class UpdateAssetUseCaseTests
             asset.Name, asset.Issuer, 12.1234567m, asset.IssueDate, asset.MaturityDate);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -202,10 +203,10 @@ public class UpdateAssetUseCaseTests
         public FixedIncomeAsset? AssetAtualizado { get; private set; }
         public bool ConcurrencyConflict { get; init; }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<FixedIncomeAsset>()));
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(_asset);
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_asset));
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
 
@@ -228,13 +229,13 @@ public class UpdateAssetUseCaseTests
             _positions = positions;
         }
 
-        public Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_positions);
+        public Task<IEnumerable<Position>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_positions));
 
-        public Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<Position?>(null);
+        public Task<Position?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult<Position?>(null));
 
-        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default) => Task.FromResult(_positions);
+        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid ownerId, Guid assetId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_positions));
 
-        public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<int> CountAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(0));
 
         public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }

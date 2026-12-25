@@ -69,6 +69,7 @@ public class PositionLastRateProjectionTests
         // úteis. Fator 1,005 x 1,06^(20/252) = 1,0096584022, bruto 10.096,58, IOF zero em 30 dias,
         // IR 22,5% sobre 96,58 = 21,73. Com 1,00 ou 0,20 o bruto seria 10.146,82 ou 10.066,44.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB IPCA+ 6%", "Banco Exemplo", AssetType.Cdb, IndexType.Ipca, 6m,
             new DateOnly(2025, 4, 1), new DateOnly(2027, 4, 1));
         var position = new Position(asset, Invested, new DateOnly(2025, 4, 1));
@@ -92,7 +93,7 @@ public class PositionLastRateProjectionTests
     }
 
     private static FixedIncomeAsset CriarCdbDoCdi() =>
-        new("CDB 100% CDI", "Banco Exemplo", AssetType.Cdb, IndexType.Cdi, 100m,
+        new(TestOwner.Id, "CDB 100% CDI", "Banco Exemplo", AssetType.Cdb, IndexType.Cdi, 100m,
             new DateOnly(2025, 4, 3), new DateOnly(2027, 4, 5));
 
     private static IndexRate[] SerieDeCdi() =>

@@ -16,6 +16,7 @@ na ordem. Uma etapa com `PARE` só continua depois da resposta do Matheus.
 |---|---|---|---|
 | `especialista-renda-fixa` | Opus | regra de mercado correta, casos de referência, auditoria de cálculo | specs e implementação com cálculo (F7, e qualquer fase que toque cálculo) |
 | `revisor-arquitetura` | Opus | camadas, convenções, escopo, qualidade dos testes | toda fase, depois da implementação; da F8 em diante, também na spec |
+| `revisor-seguranca` | Opus | validação de token, acesso de uma pessoa aos dados de outra, vazamento de informação | fase de autenticação ou acesso (F18), na spec e depois da implementação |
 | `implementador` | Sonnet (Haiku em passo mecânico) | testes primeiro, depois código, um passo por vez | cada passo e cada correção |
 | `verificador-de-fase` | Sonnet | build, testes, cobertura, smoke, critério a critério | fim da fase |
 | `qa-exploratorio` | Opus no roteiro, Sonnet na execução | uso da API como caixa-preta, bugs fora da spec | depois da verificação |
@@ -23,11 +24,16 @@ na ordem. Uma etapa com `PARE` só continua depois da resposta do Matheus.
 Raciocínio e revisão ficam com o Opus; execução fica com Sonnet ou Haiku. Passo mecânico é
 aquele sem regra de negócio: DTO, registro em DI, configuração de EF Core, migration,
 controller que só repassa. Nesses, chame o `implementador` com o modelo Haiku. Passo com
-cálculo, regra ou decisão de desenho fica com o Sonnet.
+cálculo, regra ou decisão de desenho fica com o Sonnet. Nada que toque token, chave, dono dos
+dados ou permissão de rota é mecânico.
 
 Ao chamar um agente que vai explorar código, inclua no prompt: "use `graphify query` antes
 de buscar ou abrir arquivos, quando `graphify-out/graph.json` existir". O
-`especialista-renda-fixa` não tem Bash: para ele, indique os arquivos a ler.
+`especialista-renda-fixa` e o `revisor-seguranca` não têm Bash: para eles, indique os arquivos a ler.
+
+O `../renda-fixa-auth` também tem um `revisor-seguranca`, com foco em senha e sessão. Se a descrição
+do agente disponível na sessão falar em "serviço de login", ou se ele não estiver disponível, chame
+um agente geral com as instruções de `.claude/agents/revisor-seguranca.md` deste repositório.
 
 ## Etapa 0 — Pré-condições (se alguma falhar, PARE e explique)
 
@@ -56,6 +62,7 @@ esteja neles.
 
 - Fase com cálculo: `especialista-renda-fixa` em modo revisão.
 - Da F8 em diante: `revisor-arquitetura` revisando a spec.
+- Fase de autenticação ou acesso: `revisor-seguranca` em modo spec.
 
 Incorpore os achados `bloqueante` e `importante`. Os que você não incorporar, liste com o
 motivo.
@@ -78,8 +85,8 @@ Para cada passo P1..Pn, nesta ordem:
 
 ## Etapa 5 — Revisões em paralelo
 
-Chame juntos `revisor-arquitetura` e, em fase com cálculo, `especialista-renda-fixa` em
-modo auditoria. Repasse os achados `bloqueante` e `importante` ao `implementador`. No máximo
+Chame juntos `revisor-arquitetura`, em fase com cálculo o `especialista-renda-fixa` em
+modo auditoria e, em fase de autenticação ou acesso, o `revisor-seguranca` em modo implementação. Repasse os achados `bloqueante` e `importante` ao `implementador`. No máximo
 duas rodadas de correção; se ainda houver bloqueante, PARE e reporte.
 
 ## Etapa 6 — Verificação independente

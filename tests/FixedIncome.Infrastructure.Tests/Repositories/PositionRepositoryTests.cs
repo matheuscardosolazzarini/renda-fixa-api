@@ -26,7 +26,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         using var contextoDeLeitura = CriarContexto();
 
         // Act
-        var result = await new PositionRepository(contextoDeLeitura).GetByIdAsync(position.Id);
+        var result = await new PositionRepository(contextoDeLeitura).GetByIdAsync(TestOwner.Id, position.Id);
 
         // Assert
         Assert.NotNull(result);
@@ -47,7 +47,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         using var contextoDeLeitura = CriarContexto();
 
         // Act
-        var result = (await new PositionRepository(contextoDeLeitura).GetByAssetIdAsync(assetComAporte.Id)).ToList();
+        var result = (await new PositionRepository(contextoDeLeitura).GetByAssetIdAsync(TestOwner.Id, assetComAporte.Id)).ToList();
 
         // Assert
         Assert.Single(result);
@@ -64,7 +64,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         using var contextoDeLeitura = CriarContexto();
 
         // Act
-        var result = await new PositionRepository(contextoDeLeitura).GetByAssetIdAsync(asset.Id);
+        var result = await new PositionRepository(contextoDeLeitura).GetByAssetIdAsync(TestOwner.Id, asset.Id);
 
         // Assert
         Assert.Empty(result);
@@ -86,7 +86,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         using var contextoDeLeitura = CriarContexto();
 
         // Act
-        var result = await new PositionRepository(contextoDeLeitura).CountAsync();
+        var result = await new PositionRepository(contextoDeLeitura).CountAsync(TestOwner.Id);
 
         // Assert
         Assert.Equal(3, result);
@@ -99,7 +99,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         var repository = new PositionRepository(Context);
 
         // Act
-        var result = await repository.CountAsync();
+        var result = await repository.CountAsync(TestOwner.Id);
 
         // Assert
         Assert.Equal(0, result);
@@ -126,7 +126,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         using var contextoDeLeitura = CriarContexto();
 
         // Act
-        var result = (await new PositionRepository(contextoDeLeitura).GetByAssetIdAsync(asset.Id)).ToList();
+        var result = (await new PositionRepository(contextoDeLeitura).GetByAssetIdAsync(TestOwner.Id, asset.Id)).ToList();
 
         // Assert
         Assert.Equal(
@@ -151,7 +151,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         using var contextoDeLeitura = CriarContexto();
 
         // Act
-        var result = (await new PositionRepository(contextoDeLeitura).GetAllAsync()).ToList();
+        var result = (await new PositionRepository(contextoDeLeitura).GetAllAsync(TestOwner.Id)).ToList();
 
         // Assert
         Assert.Equal(
@@ -176,7 +176,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         var postgres = Assert.IsType<PostgresException>(exception.InnerException);
         Assert.Equal(ForeignKeyViolation, postgres.SqlState);
         using var contextoDeLeitura = CriarContexto();
-        Assert.Empty(await new PositionRepository(contextoDeLeitura).GetAllAsync());
+        Assert.Empty(await new PositionRepository(contextoDeLeitura).GetAllAsync(TestOwner.Id));
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
 
         using var contextoDeRemocao = CriarContexto();
         var repositoryDeRemocao = new FixedIncomeAssetRepository(contextoDeRemocao);
-        var carregado = await repositoryDeRemocao.GetByIdAsync(asset.Id);
+        var carregado = await repositoryDeRemocao.GetByIdAsync(TestOwner.Id, asset.Id);
 
         // Act
         var exception = await Assert.ThrowsAsync<DbUpdateException>(() => repositoryDeRemocao.DeleteAsync(carregado!));
@@ -200,8 +200,8 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         var postgres = Assert.IsType<PostgresException>(exception.InnerException);
         Assert.Equal(ForeignKeyViolation, postgres.SqlState);
         using var contextoDeLeitura = CriarContexto();
-        Assert.NotNull(await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(asset.Id));
-        Assert.Single(await new PositionRepository(contextoDeLeitura).GetByAssetIdAsync(asset.Id));
+        Assert.NotNull(await new FixedIncomeAssetRepository(contextoDeLeitura).GetByIdAsync(TestOwner.Id, asset.Id));
+        Assert.Single(await new PositionRepository(contextoDeLeitura).GetByAssetIdAsync(TestOwner.Id, asset.Id));
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public class PositionRepositoryTests(PostgreSqlFixture fixture) : RepositoryTest
         using var contextoDeLeitura = CriarContexto();
 
         // Act
-        var result = await new PositionRepository(contextoDeLeitura).GetByIdAsync(position.Id);
+        var result = await new PositionRepository(contextoDeLeitura).GetByIdAsync(TestOwner.Id, position.Id);
 
         // Assert
         Assert.NotNull(result);

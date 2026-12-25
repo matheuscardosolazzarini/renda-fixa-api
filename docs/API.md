@@ -2,11 +2,15 @@
 
 Para quem consome a API ou quer saber de onde vem cada valor: rotas, regras de cálculo, erros e
 exemplos de resposta. A fonte das regras é a [especificação](ESPECIFICACAO.md), que as numera de RN-01
-a RN-21; os números citados aqui são os dela. Para subir a API, veja [EXECUCAO.md](EXECUCAO.md).
+a RN-26; os números citados aqui são os dela. Para subir a API, veja [EXECUCAO.md](EXECUCAO.md).
+
+As rotas da carteira pedem um token de acesso, e cada conta vê só a própria carteira: veja
+[Autenticação](#autenticação).
 
 **Índice**
 
 - [Rotas](#rotas)
+- [Autenticação](#autenticação)
 - [Regras de negócio](#regras-de-negócio)
 - [Erros](#erros)
 - [Indexadores e cotações](#indexadores-e-cotações)
@@ -31,31 +35,109 @@ a RN-21; os números citados aqui são os dela. Para subir a API, veja [EXECUCAO
 
 São 13 operações em 9 rotas, todas documentadas no Swagger.
 
-| Operação | O que faz |
-|---|---|
-| `POST /api/assets` | cadastra um título |
-| `GET /api/assets` | lista os títulos |
-| `GET /api/assets/{id}` | consulta um título |
-| `PUT /api/assets/{id}` | altera um título |
-| `DELETE /api/assets/{id}` | exclui um título sem aportes |
-| `GET /api/assets/{id}/projection` | [projeção por título](#projeção-por-título) |
-| `POST /api/positions` | registra um aporte |
-| `GET /api/positions` | lista os aportes |
-| `GET /api/positions/{id}/projection` | [projeção de um aporte](#projeção-de-uma-posição) |
-| `GET /api/portfolio/summary` | [resumo da carteira](#resumo-da-carteira) |
-| `GET /api/indexes/{indexType}` | [cotações de CDI ou IPCA](#consulta-de-cotações) |
-| `GET /api/indexes/{indexType}/accumulated` | [variação acumulada](#variação-acumulada-de-um-indexador) |
-| `GET /api/indexes/{indexType}/monthly` | [variação mensal](#variação-mensal-de-um-indexador) |
+| Operação | Acesso | O que faz |
+|---|---|---|
+| `POST /api/assets` | token | cadastra um título |
+| `GET /api/assets` | token | lista os títulos |
+| `GET /api/assets/{id}` | token | consulta um título |
+| `PUT /api/assets/{id}` | token | altera um título |
+| `DELETE /api/assets/{id}` | token | exclui um título sem aportes |
+| `GET /api/assets/{id}/projection` | token | [projeção por título](#projeção-por-título) |
+| `POST /api/positions` | token | registra um aporte |
+| `GET /api/positions` | token | lista os aportes |
+| `GET /api/positions/{id}/projection` | token | [projeção de um aporte](#projeção-de-uma-posição) |
+| `GET /api/portfolio/summary` | token | [resumo da carteira](#resumo-da-carteira) |
+| `GET /api/indexes/{indexType}` | pública | [cotações de CDI ou IPCA](#consulta-de-cotações) |
+| `GET /api/indexes/{indexType}/accumulated` | pública | [variação acumulada](#variação-acumulada-de-um-indexador) |
+| `GET /api/indexes/{indexType}/monthly` | pública | [variação mensal](#variação-mensal-de-um-indexador) |
 
-`GET /health` é um health check de liveness, à parte dessa contagem. Aceita também `HEAD`. Responde 200
-com o texto `Healthy` enquanto o processo está de pé e não consulta o banco: o 200 ali não garante
-conexão com o PostgreSQL. Quem prova a conexão é `GET /api/assets`.
+`GET /health` é um health check de liveness, à parte dessa contagem, e é público. Aceita também `HEAD`.
+Responde 200 com o texto `Healthy` enquanto o processo está de pé e não consulta o banco: o 200 ali não
+garante conexão com o PostgreSQL. Quem prova a conexão é `GET /api/assets`, com um token.
 
 Uma ausência é deliberada:
 
 **Sem remoção de aporte.** Registro de aporte é histórico financeiro, e histórico se
 corrige por estorno, não por exclusão. Um endpoint de estorno seria a evolução natural;
 um `DELETE` não é.
+
+## Autenticação
+
+A API não tem cadastro nem login. Quem faz isso é o
+[renda-fixa-auth](https://github.com/matheuscardosolazzarini/renda-fixa-auth/blob/main/docs/API.md), que
+emite o token de acesso. Nas rotas marcadas como "token" em [Rotas](#rotas), ele vai no cabeçalho:
+
+```
+Authorization: Bearer <token>
+```
+
+Para obter um no ambiente local, veja [Entrar e obter o token](EXECUCAO.md#entrar-e-obter-o-token). No
+Swagger, o botão "Authorize" recebe o token sem a palavra `Bearer`. Os exemplos deste documento mostram a
+linha da requisição e omitem o cabeçalho.
+
+### Token aceito (RN-23)
+
+Um token vale quando todas estas condições são verdadeiras:
+
+- o cabeçalho dele traz `alg` igual a `ES256`, `typ` igual a `at+jwt` e um `kid` publicado pelo
+  `renda-fixa-auth`;
+- a assinatura confere com a chave desse `kid`;
+- `iss` e `aud` são os configurados (`rende-auth` e `rende-api` por padrão), e `exp` existe e não passou,
+  sem tolerância de relógio;
+- `sub` aparece uma vez só e é um GUID com hífens, diferente do vazio. Ele é o id da conta.
+
+A API confere o token sozinha, com a chave pública, sem consultar o `renda-fixa-auth` a cada pedido. Um
+token vale até vencer, no máximo 15 minutos, mesmo depois de a pessoa sair.
+
+| Situação | Status | `message` | Cabeçalho |
+|---|---|---|---|
+| Sem token, ou com um token que não vale | 401 | Entre na sua conta para continuar. | `WWW-Authenticate: Bearer` |
+| A API não consegue saber se o token vale | 503 | Não conseguimos confirmar o seu acesso agora. Espere um pouco e tente de novo. | `Retry-After: 5` |
+
+Nos dois casos, `fields` vem vazia. O motivo da recusa não sai na resposta, e o token não vai para o log.
+
+O 503 aparece quando a API não tem nenhuma chave, ou quando o `kid` do token não está no cache e a última
+busca das chaves falhou. Ele não diz que o token é ruim: quem consome a API não deve encerrar a sessão, e
+sim esperar e repetir.
+
+### Chaves públicas (RN-24)
+
+As chaves que conferem a assinatura vêm do JWKS do `renda-fixa-auth` (`Auth:JwksUrl`) e ficam em cache.
+
+- O cache vale 5 minutos. Vencido, a API busca de novo antes de aceitar um token. Se a busca falha, as
+  chaves em cache continuam valendo até a primeira busca que der certo.
+- Um `kid` que não está no cache provoca uma busca na hora. Entre o fim de uma busca e o começo da seguinte
+  passam pelo menos 5 segundos.
+- Cada busca tem prazo de 3 segundos e resposta de no máximo 64 KB, e não segue redirecionamento.
+- Uma busca que deu certo substitui todas as chaves: a chave que saiu do JWKS deixa de valer.
+
+A API sobe com o `renda-fixa-auth` fora do ar. Até ele responder, as rotas públicas funcionam, um pedido sem
+token recebe 401 e um pedido com um token emitido por ele recebe 503. Não é preciso reiniciar a API quando ele
+volta.
+
+### Rotas públicas e acesso negado por padrão (RN-25)
+
+Toda rota pede token, a não ser que esteja anotada como pública no código. As públicas são `/health` (`GET`
+e `HEAD`) e as três de `/api/indexes`, que só têm dado de mercado. Elas ignoram um token enviado, mesmo que
+não valha. O Swagger também é público, e só existe em `Development`.
+
+- Uma rota que não existe, ou um método que a rota não aceita, responde 401 para quem não mandou um token
+  válido e 404 ou 405 para quem mandou. Fora de `Development`, `/swagger` se comporta assim.
+- As respostas das rotas que pedem token, inclusive os erros, levam `Cache-Control: no-store`. Não levam o
+  400 de [`Host` recusado](EXECUCAO.md#hosts-permitidos) nem o que o servidor web recusa antes de a API ver o
+  pedido, como o 414 (URL grande demais) e o 431 (cabeçalhos grandes demais).
+- O limite de pedidos é conferido antes do token e conta por IP, então um 429 pode sair para quem não
+  mandou token.
+
+### Carteira por conta (RN-26)
+
+Todo investimento tem um dono, a conta que o cadastrou, e o aporte é do dono do investimento. O dono vem
+sempre do token, não muda e não aparece em nenhuma resposta. Um `ownerId` enviado no corpo ou na URL é
+ignorado.
+
+Uma conta só lê, altera, exclui, projeta e soma o que é dela, e só registra aporte em investimento dela. O id
+de um investimento ou aporte de outra conta responde exatamente como um id que não existe: o mesmo 404, com o
+mesmo texto e os mesmos `fields`. As listas, o resumo e o teto de aportes (RN-22) contam só o que é da conta.
 
 ## Regras de negócio
 
@@ -128,9 +210,14 @@ datas de um título com aportes):
 - `fields` traz os nomes que os campos têm no JSON (`rate`, `issueDate`). É uma lista porque um
   erro pode valer para mais de um campo. Quem exibe o erro decide onde mostrá-lo pelo `fields`,
   nunca pelo texto da `message`, que pode mudar.
-- A lista vem vazia, nunca `null`, em sucesso e em erro sem campo, como o 404 de um recurso
-  pedido pela rota, 409, 429 e corpo ausente ou malformado. O 404 do `POST /api/positions` para um
+- A lista vem vazia, nunca `null`, em sucesso e em erro sem campo, como 401, o 404 de um recurso
+  pedido pela rota, 409, 429, 503 e corpo ausente ou malformado. O 404 do `POST /api/positions` para um
   investimento que não existe traz `["assetId"]`.
+- Nas rotas que pedem token, a falta de um token válido dá 401 com `WWW-Authenticate: Bearer` e a mensagem
+  "Entre na sua conta para continuar.". Quando a API não consegue conferir o token, a resposta é 503 com
+  `Retry-After: 5` e a mensagem "Não conseguimos confirmar o seu acesso agora. Espere um pouco e tente de
+  novo.". Veja [Autenticação](#autenticação).
+- Um investimento ou aporte de outra conta dá o mesmo 404 de um id que não existe (RN-26).
 - O 415 quer dizer que o corpo não foi enviado como `application/json`. Essa dica saiu da
   mensagem, que só diz que o formato não foi reconhecido: envie o cabeçalho `Content-Type` como
   `application/json`. Um cabeçalho malformado, como
@@ -145,7 +232,8 @@ datas de um título com aportes):
 - Corpo acima de 16 KB (16.384 bytes) dá 413, corpo que para de chegar dá 408, e corpo malformado
   ou com bytes que não batem com o charset declarado dá 400. O envelope é o mesmo. Em
   `Transfer-Encoding: chunked`, a marcação dos pedaços também conta, então o corpo útil aceito é menor
-  que 16 KB, e bem menor se os pedaços forem muito pequenos.
+  que 16 KB, e bem menor se os pedaços forem muito pequenos. Nas rotas que pedem token, sem um token válido
+  a resposta é 401, e o corpo não é lido.
 - Acima do limite de escritas (`POST`, `PUT`, `PATCH` e `DELETE`; hoje não há rota `PATCH`), a resposta
   é 429 com `Retry-After` e a mensagem "Foram muitas alterações em pouco tempo. Espere um minuto e tente
   de novo.". O padrão é de 30 por minuto por IP. O valor é configurável: veja
@@ -155,8 +243,9 @@ datas de um título com aportes):
   é de 1200 leituras por minuto por IP, e 8 leituras ao mesmo tempo, com fila de 128. `/health` não tem
   limite. Veja [Limite de leituras](EXECUCAO.md#limite-de-leituras).
 - Cadastro de depósito com a carteira no teto de 1.000 depósitos dá 400 com a mensagem "Sua carteira
-  chegou ao limite de 1.000 depósitos e não aceita novos.", sem campo em `fields`. O teto é configurável
-  por `Portfolio:MaxPositions`, veja [Configuração](EXECUCAO.md#configuração).
+  chegou ao limite de 1.000 depósitos e não aceita novos.", sem campo em `fields`. O teto é de cada conta
+  (RN-22): os depósitos de uma não contam para o de outra. Ele é configurável por `Portfolio:MaxPositions`,
+  veja [Configuração](EXECUCAO.md#configuração).
 - Requisição com um `Host` fora de `AllowedHosts` dá 400 sem corpo. O motivo vai para o log da API. Veja
   [Hosts permitidos](EXECUCAO.md#hosts-permitidos).
 

@@ -6,7 +6,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IGetAssetByIdUseCase
 {
-    Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid id);
+    Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid ownerId, Guid id);
 }
 
 public class GetAssetByIdUseCase : IGetAssetByIdUseCase
@@ -18,9 +18,9 @@ public class GetAssetByIdUseCase : IGetAssetByIdUseCase
         _repository = repository;
     }
 
-    public async Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid id)
+    public async Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid ownerId, Guid id)
     {
-        var asset = await _repository.GetByIdAsync(id);
+        var asset = await _repository.GetByIdAsync(ownerId, id);
 
         if (asset is null)
         {

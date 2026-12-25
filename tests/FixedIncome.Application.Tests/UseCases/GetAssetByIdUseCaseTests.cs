@@ -12,13 +12,14 @@ public class GetAssetByIdUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var repository = new FixedIncomeAssetRepositoryStub(asset);
         var useCase = new GetAssetByIdUseCase(repository);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -33,7 +34,7 @@ public class GetAssetByIdUseCaseTests
         var useCase = new GetAssetByIdUseCase(repository);
 
         // Act
-        var response = await useCase.ExecuteAsync(Guid.NewGuid());
+        var response = await useCase.ExecuteAsync(TestOwner.Id, Guid.NewGuid());
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -49,10 +50,10 @@ public class GetAssetByIdUseCaseTests
             _asset = asset;
         }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<FixedIncomeAsset>()));
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(_asset);
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_asset));
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
 

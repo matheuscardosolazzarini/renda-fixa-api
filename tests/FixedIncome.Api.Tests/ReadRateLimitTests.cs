@@ -207,6 +207,8 @@ public class ConcurrentReadLimitTests(PostgreSqlFixture postgres) : ApiTestBase(
             var executingWhileFull = _useCase.Entered;
             _useCase.Release();
             var queued = await Task.WhenAll(held).WaitAsync(Limit);
+            // Antes de olhar os status: num 500, é o log que diz a causa.
+            Assert.Empty(_logs.Errors);
 
             // Act
             var following = new List<HttpStatusCode>();
@@ -315,7 +317,7 @@ public class ConcurrentReadLimitTests(PostgreSqlFixture postgres) : ApiTestBase(
 
         public void Release() => _release.TrySetResult();
 
-        public async Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync()
+        public async Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync(Guid ownerId)
         {
             Interlocked.Increment(ref _entered);
             await _release.Task;

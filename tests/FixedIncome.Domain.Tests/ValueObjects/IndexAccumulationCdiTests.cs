@@ -67,6 +67,7 @@ public class IndexAccumulationCdiTests
         // Arrange: prova da D-7, o produtório do CDI é um só. Caso 14: bruto 1.010,82.
         var market = Create(SerieDeSetembro());
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB CDI", "Banco X", AssetType.Cdb, IndexType.Cdi, 100m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2026, 9, 1));

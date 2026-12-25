@@ -9,7 +9,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface ICreatePositionUseCase
 {
-    Task<ApiResponse<PositionResponse>> ExecuteAsync(CreatePositionRequest request);
+    Task<ApiResponse<PositionResponse>> ExecuteAsync(Guid ownerId, CreatePositionRequest request);
 }
 
 public class CreatePositionUseCase : ICreatePositionUseCase
@@ -31,9 +31,9 @@ public class CreatePositionUseCase : ICreatePositionUseCase
         _limits = limits;
     }
 
-    public async Task<ApiResponse<PositionResponse>> ExecuteAsync(CreatePositionRequest request)
+    public async Task<ApiResponse<PositionResponse>> ExecuteAsync(Guid ownerId, CreatePositionRequest request)
     {
-        var asset = await _assetRepository.GetByIdAsync(request.AssetId!.Value);
+        var asset = await _assetRepository.GetByIdAsync(ownerId, request.AssetId!.Value);
 
         if (asset is null)
         {
@@ -50,7 +50,7 @@ public class CreatePositionUseCase : ICreatePositionUseCase
             calendar.EnsureCovers(request.ApplicationDate!.Value, "applicationDate");
 
             // RN-22: sem trava, depósitos simultâneos podem passar do teto em poucas unidades.
-            var count = await _positionRepository.CountAsync();
+            var count = await _positionRepository.CountAsync(ownerId);
             if (count >= _limits.MaxPositions)
             {
                 return ApiResponse<PositionResponse>.BadRequest(

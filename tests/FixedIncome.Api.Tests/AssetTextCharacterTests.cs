@@ -77,8 +77,8 @@ public class AssetTextCharacterTests(PostgreSqlFixture postgres) : ApiTestBase(p
         {
             var context = scope.ServiceProvider.GetRequiredService<FixedIncomeDbContext>();
             await context.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO fixed_income_asset (id, name, issuer, asset_type, index_type, rate, issue_date, maturity_date)
-                VALUES ({assetId}, {legacyName}, 'Banco X', 'Cdb', 'PreFixed', 10, {new DateOnly(2025, 1, 2)}, {new DateOnly(2027, 1, 4)});
+                INSERT INTO fixed_income_asset (id, owner_id, name, issuer, asset_type, index_type, rate, issue_date, maturity_date)
+                VALUES ({assetId}, {TestIdentityProvider.AccountId}, {legacyName}, 'Banco X', 'Cdb', 'PreFixed', 10, {new DateOnly(2025, 1, 2)}, {new DateOnly(2027, 1, 4)});
                 """);
         }
 

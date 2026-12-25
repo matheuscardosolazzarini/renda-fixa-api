@@ -117,6 +117,7 @@ public class PositionIofProjectionTests
     private static FixedIncomeAsset CriarAsset(AssetType assetType)
     {
         return new FixedIncomeAsset(
+            TestOwner.Id,
             "Título Teste", "Emissor Teste", assetType, IndexType.PreFixed, 12m,
             ApplicationDate, ApplicationDate.AddYears(1));
     }

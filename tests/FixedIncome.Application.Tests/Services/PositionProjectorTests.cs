@@ -268,6 +268,7 @@ public class PositionProjectorTests
     {
         var start = new DateOnly(2025, 1, 1);
         return new FixedIncomeAsset(
+            TestOwner.Id,
             "Título Teste", "Emissor Teste", AssetType.Cdb, indexType, rate, start, start.AddYears(2));
     }
 

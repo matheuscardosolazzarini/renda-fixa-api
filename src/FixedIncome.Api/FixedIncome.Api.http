@@ -3,11 +3,26 @@
 # As requisições gravam no banco da API apontada: em 8080, na carteira do Compose. Os títulos
 # criados levam o prefixo EXEMPLO- e, depois do primeiro aporte, não podem ser removidos (RN-06).
 # As leituras têm limite de 1200 por minuto por IP: um 429 pede para esperar um minuto.
+# Rode primeiro "Entrar": as rotas de títulos, aportes e carteira usam o token da resposta dele. O token
+# vale 15 minutos; depois disso elas respondem 401, e é só entrar de novo. As cotações e o /health não
+# pedem token. A conta de demonstração é pública e só existe no login local do Compose.
 @FixedIncome.Api_HostAddress = http://localhost:5124
+@Auth_HostAddress = http://localhost:8082
+
+### Entrar (renda-fixa-auth)
+# @name login
+POST {{Auth_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@example.com",
+  "password": "rende-demonstracao"
+}
 
 ### Criar título
 # @name createAsset
 POST {{FixedIncome.Api_HostAddress}}/api/assets
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -22,14 +37,17 @@ Content-Type: application/json
 
 ### Listar títulos
 GET {{FixedIncome.Api_HostAddress}}/api/assets
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Detalhar título
 GET {{FixedIncome.Api_HostAddress}}/api/assets/{{createAsset.response.body.$.data.id}}
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Atualizar título
 PUT {{FixedIncome.Api_HostAddress}}/api/assets/{{createAsset.response.body.$.data.id}}
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -43,6 +61,7 @@ Content-Type: application/json
 ### Registrar aporte
 # @name createPosition
 POST {{FixedIncome.Api_HostAddress}}/api/positions
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -54,6 +73,7 @@ Content-Type: application/json
 ### Alterar datas de título com aporte (RN-06, esperado: 400)
 # Com o aporte acima, mudar issueDate ou maturityDate é recusado. fields traz as duas datas.
 PUT {{FixedIncome.Api_HostAddress}}/api/assets/{{createAsset.response.body.$.data.id}}
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -66,22 +86,26 @@ Content-Type: application/json
 
 ### Listar aportes
 GET {{FixedIncome.Api_HostAddress}}/api/positions
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Projeção do aporte
 # A resposta traz referenceDate (a data pedida) e applicationDate (a data do aporte).
 # Traz também netYield, nextTaxRate, nextTaxRateDate e iofFreeDate (F13, campos aditivos).
 GET {{FixedIncome.Api_HostAddress}}/api/positions/{{createPosition.response.body.$.data.id}}/projection?referenceDate=2026-06-01
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Remover título (rejeitado: título já possui aportes)
 DELETE {{FixedIncome.Api_HostAddress}}/api/assets/{{createAsset.response.body.$.data.id}}
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 
 ### Resumo consolidado da carteira
 # A resposta traz referenceDate na raiz e positions: as posições incluídas, cada uma com
 # projection e asset. Com data informada, a posição aportada depois dela não aparece.
 # Traz também totalNetYield e byAsset (um item por título, F13, campos aditivos).
 GET {{FixedIncome.Api_HostAddress}}/api/portfolio/summary?referenceDate=2026-06-01
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Resumo consolidado da carteira sem referenceDate
@@ -89,6 +113,7 @@ Accept: application/json
 # de CDI). Vale mesmo com a carteira vazia. A projection.referenceDate de um item pode ser
 # posterior, se o aporte for posterior a essa data.
 GET {{FixedIncome.Api_HostAddress}}/api/portfolio/summary
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Cotações de CDI no período (data inicial incluída, final incluída na consulta)
@@ -125,6 +150,7 @@ Accept: application/json
 ### Criar CDB pós-fixado em CDI (rate = % do CDI)
 # @name createCdiAsset
 POST {{FixedIncome.Api_HostAddress}}/api/assets
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -139,6 +165,7 @@ Content-Type: application/json
 
 ### Cadastro rejeitado: taxa CDI acima do teto de 500% (esperado: 400)
 POST {{FixedIncome.Api_HostAddress}}/api/assets
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -154,6 +181,7 @@ Content-Type: application/json
 ### Cadastro rejeitado: taxa zero (esperado: 400, com fields ["rate"])
 # A mensagem diz que a taxa precisa ser maior que zero.
 POST {{FixedIncome.Api_HostAddress}}/api/assets
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -169,6 +197,7 @@ Content-Type: application/json
 ### Registrar aporte no CDB em CDI
 # @name createCdiPosition
 POST {{FixedIncome.Api_HostAddress}}/api/positions
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -179,11 +208,13 @@ Content-Type: application/json
 
 ### Projeção do CDB em CDI (exige cotações de CDI cobrindo o período)
 GET {{FixedIncome.Api_HostAddress}}/api/positions/{{createCdiPosition.response.body.$.data.id}}/projection?referenceDate=2026-09-23
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Criar CDB IPCA+ (rate = taxa real anual)
 # @name createIpcaAsset
 POST {{FixedIncome.Api_HostAddress}}/api/assets
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -199,6 +230,7 @@ Content-Type: application/json
 ### Registrar aporte no CDB IPCA+
 # @name createIpcaPosition
 POST {{FixedIncome.Api_HostAddress}}/api/positions
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Content-Type: application/json
 
 {
@@ -209,21 +241,25 @@ Content-Type: application/json
 
 ### Projeção do CDB IPCA+ (isEstimated indica mês sem IPCA divulgado)
 GET {{FixedIncome.Api_HostAddress}}/api/positions/{{createIpcaPosition.response.body.$.data.id}}/projection?referenceDate=2026-07-01
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Projeção por título sem referenceDate (data padrão; soma os aportes do título)
 GET {{FixedIncome.Api_HostAddress}}/api/assets/{{createCdiAsset.response.body.$.data.id}}/projection
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Projeção por título com referenceDate
 # Traz também totalNetYield (F13).
 GET {{FixedIncome.Api_HostAddress}}/api/assets/{{createCdiAsset.response.body.$.data.id}}/projection?referenceDate=2026-09-23
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Projeção de aporte com data futura (isProjected true, depois da última cotação de CDI)
 # Com a importação parada há mais de um dia útil, ou se o SGS atrasar um dia inteiro a publicação,
 # a resposta é 400, citando o primeiro dia útil sem cotação do CDI (não a data informada).
 GET {{FixedIncome.Api_HostAddress}}/api/positions/{{createCdiPosition.response.body.$.data.id}}/projection?referenceDate=2026-12-31
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
 Accept: application/json
 
 ### Health check (liveness: 200 com o texto Healthy, sem consultar o banco)

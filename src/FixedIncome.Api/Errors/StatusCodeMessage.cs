@@ -7,9 +7,12 @@ public static class StatusCodeMessage
 
     public static string For(int statusCode) => statusCode switch
     {
+        StatusCodes.Status401Unauthorized => "Entre na sua conta para continuar.",
         StatusCodes.Status404NotFound => "Não encontramos o que você procura.",
         StatusCodes.Status405MethodNotAllowed => "Esta operação não está disponível.",
         StatusCodes.Status415UnsupportedMediaType => "Não reconhecemos o formato dos dados enviados.",
+        StatusCodes.Status503ServiceUnavailable =>
+            "Não conseguimos confirmar o seu acesso agora. Espere um pouco e tente de novo.",
         _ => "Não foi possível concluir o pedido."
     };
 

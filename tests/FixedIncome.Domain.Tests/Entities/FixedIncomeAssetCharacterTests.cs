@@ -186,7 +186,7 @@ public class FixedIncomeAssetCharacterTests
         // Act
         var name = Assert.Throws<DomainException>(() => CreateAsset(name: null!));
         var issuer = Assert.Throws<DomainException>(
-            () => new FixedIncomeAsset("CDB", null!, AssetType.Cdb, IndexType.PreFixed, 10m, Issue, Maturity));
+            () => new FixedIncomeAsset(TestOwner.Id, "CDB", null!, AssetType.Cdb, IndexType.PreFixed, 10m, Issue, Maturity));
 
         // Assert
         AssertRefusal(name, EmptyName, "name");
@@ -268,7 +268,7 @@ public class FixedIncomeAssetCharacterTests
     private static readonly DateOnly Maturity = new(2027, 1, 4);
 
     private static FixedIncomeAsset CreateAsset(string name = "CDB", string issuer = "Banco") =>
-        new(name, issuer, AssetType.Cdb, IndexType.PreFixed, 10m, Issue, Maturity);
+        new(TestOwner.Id, name, issuer, AssetType.Cdb, IndexType.PreFixed, 10m, Issue, Maturity);
 
     private static void AssertRefusal(DomainException exception, string message, string field)
     {
