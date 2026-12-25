@@ -251,6 +251,7 @@ public class PositionCdiFutureProjectionTests
         // Arrange: vencimento 23/11 (RN-02) limita o intervalo a 16 a 19/11, todos publicados.
         var market = Create(new DateOnly(2026, 11, 19), SerieAte19());
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB CDI", "Banco X", AssetType.Cdb, IndexType.Cdi, 100m,
             new DateOnly(2026, 1, 1), new DateOnly(2026, 11, 23));
         var position = new Position(asset, 1000m, ApplicationDate);
@@ -270,6 +271,7 @@ public class PositionCdiFutureProjectionTests
         // Arrange: a taxa é contratada; hoje não muda nada.
         var market = Create(new DateOnly(2026, 11, 19));
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Pré", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var position = new Position(asset, 1000m, ApplicationDate);
@@ -292,6 +294,7 @@ public class PositionCdiFutureProjectionTests
         // Arrange: o calendário de teste cobre até 31/12/2030; o título vence em 2035.
         var market = Create(new DateOnly(2026, 11, 19), SerieAte19());
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "Título", "Banco X", AssetType.Cdb, indexType, 10m,
             new DateOnly(2026, 1, 1), new DateOnly(2035, 1, 1));
         var position = new Position(asset, 1000m, ApplicationDate);
@@ -311,6 +314,6 @@ public class PositionCdiFutureProjectionTests
     ];
 
     private static FixedIncomeAsset CriarAsset(int percentOfCdi) =>
-        new("CDB CDI", "Banco X", AssetType.Cdb, IndexType.Cdi, percentOfCdi,
+        new(TestOwner.Id, "CDB CDI", "Banco X", AssetType.Cdb, IndexType.Cdi, percentOfCdi,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
 }

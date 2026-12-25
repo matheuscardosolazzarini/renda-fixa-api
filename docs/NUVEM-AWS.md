@@ -6,6 +6,11 @@ Para quem vai operar o ambiente: preparação da conta, subida, destruição, tr
 conta da AWS. Falta criar a conta e fazer a validação ao vivo, adiadas em 26/11/2026. O andamento está na
 seção F11 do [ROADMAP](ROADMAP.md#f11--nuvem-na-aws).
 
+**O ambiente não sobe com a versão da F18 em diante.** O Terraform ainda não tem o serviço de login
+(`renda-fixa-auth`): sem `Auth:JwksUrl` a API sai na partida, e o smoke do `subir` chama `/api/assets` sem
+token. Como o `subir` sem `sha` usa a `latest`, informe em `sha` uma versão anterior, como
+`36a1f788764cc1136bfcec919a319b4b096fac01`.
+
 **Índice**
 
 - [Nuvem na AWS (F11)](#nuvem-na-aws-f11)
@@ -226,8 +231,8 @@ No Free account plan, isso é **consumo de crédito, não cobrança**.
 
 ### Riscos aceitos
 
-- **Sem autenticação durante a demo.** Qualquer pessoa com o DNS do ALB pode gravar dados. O banco é
-  destruído no fim da janela.
+- **Sem autenticação durante a demo.** As versões que sobem hoje são as anteriores à F18, que não pedem
+  token: qualquer pessoa com o DNS do ALB pode gravar dados. O banco é destruído no fim da janela.
 - **Banco vazio a cada demo.** A API reimporta o histórico do BC na partida, o que leva alguns minutos.
 - **Alerta de orçamento atrasado.** Pode chegar com até um dia de atraso.
 - **Cron de 30 min.** São cerca de 1.440 execuções por mês. Não custa nada em repositório público, mas

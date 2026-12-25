@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FixedIncome.Api.Authentication;
 using FixedIncome.Api.Errors;
 using FixedIncome.Api.Filters;
 using FixedIncome.Api.Formatters;
@@ -6,12 +7,14 @@ using FixedIncome.Api.Middleware;
 using FixedIncome.Application;
 using FixedIncome.Application.Common;
 using FixedIncome.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi.Models;
 using System.Globalization;
 using System.Threading.RateLimiting;
 
@@ -128,6 +131,9 @@ builder.Services.Configure<HostFilteringOptions>(options =>
 builder.Services.AddApplication();
 builder.Services.AddSingleton(new PortfolioLimits(maxPositions));
 builder.Services.AddInfrastructure(connectionString, sgsBaseAddress);
+builder.Services.AddSigningKeyCache();
+// Depois do AddApplication(), que registra o relógio de Brasília antes de o AddAuthentication tentar o do sistema.
+builder.Services.AddTokenAuthentication();
 builder.Services.AddIndexRatesImportJob(builder.Configuration);
 builder.Services.AddHealthChecks();
 builder.Services.AddRateLimiter(options =>
@@ -225,6 +231,14 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new() { Title = "FixedIncome API", Version = "v1" });
     options.SchemaFilter<RequiredValueSchemaFilter>();
+    // O botão "Authorize" e, nas rotas que pedem token, o cadeado com o 401 e o 503.
+    options.AddSecurityDefinition(JwtBearerDefaults.AuthenticationScheme, new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT"
+    });
+    options.OperationFilter<AuthenticatedOperationFilter>();
 });
 
 var app = builder.Build();
@@ -238,6 +252,28 @@ if (allowedHosts.Length == 0)
         $"Configuração inválida para {allowedHostsConfigurationKey}: informe os nomes aceitos, separados por "
         + "ponto e vírgula, ou * para aceitar qualquer um.");
     return 1;
+}
+
+// Login (RN-23 e RN-24). Também depois do Build(), pelo mesmo motivo de cima. A mensagem não repete
+// o valor, que pode ter credencial.
+const string jwksUrlConfigurationKey = "Auth:JwksUrl";
+if (!Uri.TryCreate(app.Configuration[jwksUrlConfigurationKey], UriKind.Absolute, out var jwksUrl)
+    || (jwksUrl.Scheme != Uri.UriSchemeHttp && jwksUrl.Scheme != Uri.UriSchemeHttps)
+    || jwksUrl.UserInfo.Length > 0)
+{
+    Console.Error.WriteLine(
+        $"Configuração inválida para {jwksUrlConfigurationKey}: informe uma URL absoluta http ou https, sem "
+        + "usuário e senha.");
+    return 1;
+}
+
+foreach (var requiredKey in new[] { "Auth:Issuer", "Auth:Audience" })
+{
+    if (string.IsNullOrWhiteSpace(app.Configuration[requiredKey]))
+    {
+        Console.Error.WriteLine($"Configuração inválida para {requiredKey}: informe um valor que não seja em branco.");
+        return 1;
+    }
 }
 
 FixedIncome.Infrastructure.DependencyInjection.LogIndexRatesImportStatus(app.Configuration, app.Logger);
@@ -269,9 +305,29 @@ app.UseStatusCodePages(async statusCodeContext =>
     await httpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Error(statusCode, StatusCodeMessage.For(statusCode)));
 });
 
+// RN-25: a resposta de rota protegida, inclusive o erro, não pode ficar guardada. O cabeçalho entra quando
+// a resposta começa a sair, porque parte dos erros é escrita por quem está por fora deste ponto.
+app.Use((context, next) =>
+{
+    if (!context.GetEndpoint().IsPublic())
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Task.CompletedTask;
+        });
+    }
+
+    return next(context);
+});
+
 app.UseRateLimiter();
 
 app.UseHttpsRedirection();
+
+// Escrito aqui, depois do limite de pedidos, para ele conter também quem manda token inválido. Sem esta
+// linha o WebApplication põe a autenticação no começo do pipeline.
+app.UseAuthentication();
 
 app.UseAuthorization();
 
@@ -282,7 +338,8 @@ app.MapControllers();
 // aceita qualquer verbo.
 app.MapHealthChecks("/health")
     .WithMetadata(new HttpMethodMetadata(new[] { "GET", "HEAD" }))
-    .DisableRateLimiting();
+    .DisableRateLimiting()
+    .AllowAnonymous();
 
 app.Run();
 

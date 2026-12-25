@@ -375,3 +375,25 @@ Os da seção F18 do `ROADMAP.md`.
 | O teto de depósitos é por conta, então o volume total cresce com o número de contas | O cadastro é fechado por padrão no `renda-fixa-auth` |
 | Voltar a migração junta as carteiras de todas as contas | A versão anterior não tem conta. A volta é manual, apaga os donos e não tem retorno sem apagar as carteiras; o `EXECUCAO.md` avisa |
 | As imagens do `renda-fixa-auth` são fixadas por tag, que pode ser sobrescrita | Repositório do próprio Matheus |
+
+## Decisões tomadas sem o Matheus
+
+Dúvidas pequenas resolvidas durante a implementação (24/12/2026), pela opção mais segura que respeita a spec. Nenhuma muda
+regra da `ESPECIFICACAO.md`, decisão de segurança ou valor de cálculo.
+
+| # | Decisão | Motivo |
+|---|---|---|
+| 1 | `sub` repetido no mesmo token, ou com outra grafia (`SUB`) ao lado, é recusado com 401 | A RN-23 diz "uma vez só", e a biblioteca ficaria com o último sem avisar |
+| 2 | `Authority` e `MetadataAddress` são anulados na configuração do `JwtBearer` | Uma variável de ambiente faria a biblioteca buscar chaves e emissores por conta própria |
+| 3 | Quem desiste enquanto espera a chave recebe "indisponível" do cache, em vez de uma exceção | O cancelamento não sai do evento, como pede a D-4, e a resposta é 499 |
+| 4 | JWKS com charset inválido no cabeçalho e corpo bom é aceito. Com corpo ruim, o cache não muda | A tabela de testes permitia duas leituras. Vale a D-3: o corpo é lido como bytes |
+| 5 | `kid` repetido só conta entre as chaves aproveitáveis | A D-3 manda ignorar as outras |
+| 6 | `OwnerId` não tem nem `private set` | Nem a própria entidade troca o dono |
+| 7 | O 401 e o 503 do Swagger usam o mesmo envelope do 429 da operação | É o que os outros erros dela já usam |
+| 8 | O 400 de `Host` recusado e o 414 e o 431 do servidor web saem sem `Cache-Control: no-store` | São respondidos antes do pipeline, cuja ordem a D-8 fixa. Não têm dado da carteira |
+| 9 | O smoke do `release.yml` exige um SHA de 40 dígitos: `latest` também falha | Mais rígido que "zero ou mais de um SHA" |
+| 10 | Os comandos de `docker run` do `EXECUCAO.md` usam a rede do Compose | O login só aceita os `Host` da lista dele, e `host.docker.internal` daria 503 |
+| 11 | O projeto de testes da Api mantém no mínimo 64 threads livres | Sem folga, a busca de chaves estourava o prazo real de 3 s dentro dos testes |
+| 12 | Os achados menores das revisões que só pediam teste, texto ou limpeza foram corrigidos | Eram baratos e sem mudança de comportamento |
+| 13 | No QA, os limites de cadastro e entrada do login foram elevados, e a conta apagada saiu por SQL, só nas stacks descartáveis | Com 5 cadastros por minuto o roteiro pararia, e o login não tem rota de exclusão |
+| 14 | O critério do smoke foi marcado com a prova local | O `release.yml` só roda na `main`. A ressalva está no critério e na `VALIDACAO-F18.md` |

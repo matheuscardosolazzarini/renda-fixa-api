@@ -37,7 +37,7 @@ public class ExceptionHandlingMiddlewareDomainExceptionTests(PostgreSqlFixture p
 
     private sealed class ThrowingDomainExceptionUseCaseStub : IGetAllAssetsUseCase
     {
-        public Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync()
+        public Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync(Guid ownerId)
         {
             throw new DomainException("Falha de domínio provocada pelo teste.");
         }
@@ -75,7 +75,7 @@ public class ExceptionHandlingMiddlewareUnhandledExceptionTests(PostgreSqlFixtur
 
     private sealed class ThrowingUnhandledExceptionUseCaseStub : IGetAllAssetsUseCase
     {
-        public Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync()
+        public Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync(Guid ownerId)
         {
             throw new InvalidOperationException("Detalhe interno que não pode vazar.");
         }

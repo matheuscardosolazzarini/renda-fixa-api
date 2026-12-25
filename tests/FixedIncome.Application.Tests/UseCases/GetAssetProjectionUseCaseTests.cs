@@ -35,7 +35,7 @@ public class GetAssetProjectionUseCaseTests
                 clock));
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, referenceDate);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, referenceDate);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -56,7 +56,7 @@ public class GetAssetProjectionUseCaseTests
         var useCase = CriarCaso(new[] { first, second }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -95,7 +95,7 @@ public class GetAssetProjectionUseCaseTests
         var useCase = CriarCaso(new[] { first, second }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -114,7 +114,7 @@ public class GetAssetProjectionUseCaseTests
         var useCase = CriarCaso(Array.Empty<Position>(), new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -132,7 +132,7 @@ public class GetAssetProjectionUseCaseTests
             Array.Empty<Position>(), new[] { asset }, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -149,7 +149,7 @@ public class GetAssetProjectionUseCaseTests
         var useCase = CriarCaso(new[] { position }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -174,7 +174,7 @@ public class GetAssetProjectionUseCaseTests
                 new TimeProviderStub(Now)));
 
         // Act
-        var response = await useCase.ExecuteAsync(id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -192,7 +192,7 @@ public class GetAssetProjectionUseCaseTests
         var useCase = CriarCaso(new[] { excluded, included }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -214,7 +214,7 @@ public class GetAssetProjectionUseCaseTests
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -241,7 +241,7 @@ public class GetAssetProjectionUseCaseTests
         var useCase = CriarCaso(new[] { recent, otherPosition, old }, new[] { asset, other });
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -262,7 +262,7 @@ public class GetAssetProjectionUseCaseTests
             new[] { position }, new[] { asset }, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 1), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id, new DateOnly(2025, 4, 4));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id, new DateOnly(2025, 4, 4));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -306,7 +306,7 @@ public class GetAssetProjectionUseCaseTests
         IndexType indexType = IndexType.PreFixed, decimal rate = 10m, string name = "Título Teste")
     {
         var start = new DateOnly(2025, 1, 1);
-        return new FixedIncomeAsset(name, "Emissor Teste", AssetType.Cdb, indexType, rate, start, start.AddYears(2));
+        return new FixedIncomeAsset(TestOwner.Id, name, "Emissor Teste", AssetType.Cdb, indexType, rate, start, start.AddYears(2));
     }
 
     private static FixedIncomeAsset MaterializarAssetAcimaDoTeto()
@@ -405,10 +405,10 @@ public class GetAssetProjectionUseCaseTests
             _assets = assets;
         }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_assets);
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_assets));
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_assets.SingleOrDefault(asset => asset.Id == id));
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(_assets.SingleOrDefault(asset => asset.Id == id)));
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
 
@@ -428,14 +428,14 @@ public class GetAssetProjectionUseCaseTests
             _positions = positions;
         }
 
-        public Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_positions);
+        public Task<IEnumerable<Position>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_positions));
 
-        public Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<Position?>(null);
+        public Task<Position?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult<Position?>(null));
 
-        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_positions.Where(p => p.AssetId == assetId).AsEnumerable());
+        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid ownerId, Guid assetId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(_positions.Where(p => p.AssetId == assetId).AsEnumerable()));
 
-        public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<int> CountAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(0));
 
         public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }

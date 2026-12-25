@@ -6,7 +6,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IGetAllAssetsUseCase
 {
-    Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync();
+    Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync(Guid ownerId);
 }
 
 public class GetAllAssetsUseCase : IGetAllAssetsUseCase
@@ -18,9 +18,9 @@ public class GetAllAssetsUseCase : IGetAllAssetsUseCase
         _repository = repository;
     }
 
-    public async Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync()
+    public async Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync(Guid ownerId)
     {
-        var assets = await _repository.GetAllAsync();
+        var assets = await _repository.GetAllAsync(ownerId);
         var response = assets.Select(AssetResponse.FromEntity);
 
         return ApiResponse<IEnumerable<AssetResponse>>.Ok(response);

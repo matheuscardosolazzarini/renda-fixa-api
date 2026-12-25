@@ -734,6 +734,7 @@ public class PositionTests
         var maturity = issueDate is null ? new DateOnly(2030, 1, 1) : issue.AddYears(2);
 
         return new FixedIncomeAsset(
+            TestOwner.Id,
             "Título Teste",
             "Emissor Teste",
             assetType,

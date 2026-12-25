@@ -32,8 +32,8 @@ public class PositionProjectionFlowTests(PostgreSqlFixture postgres) : ApiTestBa
             referenceDate = DataComDiasUteis(calendar, applicationDate, businessDays);
 
             await context.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO fixed_income_asset (id, name, issuer, asset_type, index_type, rate, issue_date, maturity_date)
-                VALUES ({assetId}, 'CDB legado', 'Banco X', 'Cdb', 'Cdi', 1000000, {applicationDate}, {new DateOnly(2030, 1, 1)});
+                INSERT INTO fixed_income_asset (id, owner_id, name, issuer, asset_type, index_type, rate, issue_date, maturity_date)
+                VALUES ({assetId}, {TestIdentityProvider.AccountId}, 'CDB legado', 'Banco X', 'Cdb', 'Cdi', 1000000, {applicationDate}, {new DateOnly(2030, 1, 1)});
                 """);
             await context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO position (id, asset_id, invested_amount, application_date)

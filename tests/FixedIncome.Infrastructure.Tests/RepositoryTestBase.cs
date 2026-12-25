@@ -39,6 +39,7 @@ public abstract class RepositoryTestBase : IDisposable
     protected static FixedIncomeAsset CriarTitulo(string name = "CDB Banco X")
     {
         return new FixedIncomeAsset(
+            TestOwner.Id,
             name,
             "Banco X",
             AssetType.Cdb,

@@ -6,7 +6,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IGetAllPositionsUseCase
 {
-    Task<ApiResponse<IEnumerable<PositionResponse>>> ExecuteAsync();
+    Task<ApiResponse<IEnumerable<PositionResponse>>> ExecuteAsync(Guid ownerId);
 }
 
 public class GetAllPositionsUseCase : IGetAllPositionsUseCase
@@ -18,9 +18,9 @@ public class GetAllPositionsUseCase : IGetAllPositionsUseCase
         _repository = repository;
     }
 
-    public async Task<ApiResponse<IEnumerable<PositionResponse>>> ExecuteAsync()
+    public async Task<ApiResponse<IEnumerable<PositionResponse>>> ExecuteAsync(Guid ownerId)
     {
-        var positions = await _repository.GetAllAsync();
+        var positions = await _repository.GetAllAsync(ownerId);
         var response = positions.Select(PositionResponse.FromEntity);
 
         return ApiResponse<IEnumerable<PositionResponse>>.Ok(response);

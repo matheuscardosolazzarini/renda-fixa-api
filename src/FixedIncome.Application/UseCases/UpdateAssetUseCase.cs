@@ -7,7 +7,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IUpdateAssetUseCase
 {
-    Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid id, UpdateAssetRequest request);
+    Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid ownerId, Guid id, UpdateAssetRequest request);
 }
 
 public class UpdateAssetUseCase : IUpdateAssetUseCase
@@ -21,9 +21,9 @@ public class UpdateAssetUseCase : IUpdateAssetUseCase
         _positionRepository = positionRepository;
     }
 
-    public async Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid id, UpdateAssetRequest request)
+    public async Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid ownerId, Guid id, UpdateAssetRequest request)
     {
-        var asset = await _assetRepository.GetByIdAsync(id);
+        var asset = await _assetRepository.GetByIdAsync(ownerId, id);
 
         if (asset is null)
         {
@@ -32,7 +32,7 @@ public class UpdateAssetUseCase : IUpdateAssetUseCase
 
         try
         {
-            var positions = await _positionRepository.GetByAssetIdAsync(id);
+            var positions = await _positionRepository.GetByAssetIdAsync(ownerId, id);
             var hasPositions = positions.Any();
 
             asset.Update(

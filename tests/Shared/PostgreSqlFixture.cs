@@ -85,6 +85,16 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         return BuildConnectionString(name);
     }
 
+    // Sem nenhuma migration: é o que os testes de migração precisam. O DropDatabase serve para ele também.
+    public string CreateEmptyDatabase()
+    {
+        var name = $"test_{Guid.NewGuid():N}";
+
+        ExecuteAdmin($"CREATE DATABASE \"{name}\"");
+
+        return BuildConnectionString(name);
+    }
+
     public void DropDatabase(string connectionString)
     {
         var name = new NpgsqlConnectionStringBuilder(connectionString).Database!;

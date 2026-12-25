@@ -584,9 +584,9 @@ public class IndexRatesImportIntegrationTests : IDisposable
             IndexType.Cdi, new DateOnly(2025, 4, 29), new DateOnly(2025, 4, 8), new DateOnly(2025, 4, 9));
         await SeedSeriesAsync(IndexType.Ipca, new DateOnly(2025, 3, 1), new DateOnly(2024, 1, 1));
 
-        var cdb = new FixedIncomeAsset("CDB CDI", "Banco", AssetType.Cdb, IndexType.Cdi, 100m,
+        var cdb = new FixedIncomeAsset(TestOwner.Id, "CDB CDI", "Banco", AssetType.Cdb, IndexType.Cdi, 100m,
             new DateOnly(2025, 4, 1), new DateOnly(2027, 4, 1));
-        var ipca = new FixedIncomeAsset("CDB IPCA", "Banco", AssetType.Cdb, IndexType.Ipca, 6m,
+        var ipca = new FixedIncomeAsset(TestOwner.Id, "CDB IPCA", "Banco", AssetType.Cdb, IndexType.Ipca, 6m,
             new DateOnly(2025, 4, 1), new DateOnly(2027, 4, 1));
         var across = new Position(cdb, 10_000m, new DateOnly(2025, 4, 1));
         var after = new Position(cdb, 10_000m, new DateOnly(2025, 4, 14));
@@ -633,7 +633,7 @@ public class IndexRatesImportIntegrationTests : IDisposable
         await using var scope = provider.CreateAsyncScope();
 
         return await scope.ServiceProvider.GetRequiredService<IGetPositionProjectionUseCase>()
-            .ExecuteAsync(positionId, referenceDate);
+            .ExecuteAsync(TestOwner.Id, positionId, referenceDate);
     }
 
     private async Task SeedAsync(params IndexRate[] rates)

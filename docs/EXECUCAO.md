@@ -7,10 +7,13 @@ publicação na AWS, veja [NUVEM-AWS.md](NUVEM-AWS.md); para rodar os testes, [T
 
 - [Com o app Rende, num comando](#com-o-app-rende-num-comando)
 - [A API com Docker, sem instalar o SDK](#a-api-com-docker-sem-instalar-o-sdk)
+  - [Entrar e obter o token](#entrar-e-obter-o-token)
+  - [Atualizar um ambiente que já existia](#atualizar-um-ambiente-que-já-existia)
 - [Localmente, com o SDK](#localmente-com-o-sdk)
   - [Variável de ambiente que sobra no terminal](#variável-de-ambiente-que-sobra-no-terminal)
   - [Requisições de exemplo](#requisições-de-exemplo)
 - [Configuração](#configuração)
+  - [Login](#login)
   - [Importação de cotações](#importação-de-cotações)
   - [Endereço do SGS](#endereço-do-sgs)
   - [Limite de escritas](#limite-de-escritas)
@@ -39,8 +42,8 @@ docker compose up -d
 
 O app abre em `http://localhost:8090`, e a API responde na mesma origem, em `/api` e `/health`. A API não
 tem porta própria nem Swagger nessa stack. A versão dela é fixada pelo SHA no Compose do front e pode
-estar atrás da `main` deste repositório. Na primeira vez, a importação das cotações pode levar até 3
-minutos.
+estar atrás da `main` deste repositório: hoje é uma anterior à F18, que não pede token, porque o app ainda
+não tem a tela de entrada. Na primeira vez, a importação das cotações pode levar até 3 minutos.
 
 ## A API com Docker, sem instalar o SDK
 
@@ -52,10 +55,29 @@ cd renda-fixa-api
 docker compose up --build -d
 ```
 
-Sobe a API e o PostgreSQL. Aplique a migration uma vez. A imagem da API só tem o runtime, sem
-o SDK, então o `dotnet ef` roda num contêiner do SDK que compartilha a rede do contêiner do
-banco (`fixedincome-db`), onde o PostgreSQL responde em `localhost:5432`, a mesma conexão que o
-`appsettings.Development.json` já usa.
+Sobem a API, o PostgreSQL dela e o serviço de login, o
+[renda-fixa-auth](https://github.com/matheuscardosolazzarini/renda-fixa-auth), com um banco separado. As
+imagens do login são baixadas do GHCR, sem login no registro, numa versão fixada pelo SHA no
+`docker-compose.yml`.
+
+| Serviço | O que faz | Porta na máquina | Volume |
+|---|---|---|---|
+| `db` | PostgreSQL da API | `127.0.0.1:5432` | `fixedincome-db-data` |
+| `api` | esta API, compilada do código | `127.0.0.1:8080` | |
+| `auth-db` | PostgreSQL do login | nenhuma | `auth-db-data` |
+| `auth-migrator` | cria as tabelas do login e sai com código 0 | nenhuma | |
+| `auth` | serviço de login | `127.0.0.1:8082` | `auth-signing-key` |
+
+O Compose põe o nome do projeto na frente do nome de cada volume (por padrão, `renda-fixa-api_`). Ele liga
+no serviço de login o cadastro aberto, a geração da chave de assinatura na primeira partida e a conta de
+demonstração. Tudo isso vale só para este ambiente local.
+
+Se o banco da API já tem carteira de antes da F18, a migration abaixo recusa: leia antes
+[Atualizar um ambiente que já existia](#atualizar-um-ambiente-que-já-existia).
+
+Aplique a migration da API uma vez. A imagem da API só tem o runtime, sem o SDK, então o `dotnet ef` roda
+num contêiner do SDK que compartilha a rede do contêiner do banco (`fixedincome-db`), onde o PostgreSQL
+responde em `localhost:5432`, a mesma conexão que o `appsettings.Development.json` já usa.
 
 ```bash
 docker run --rm --network container:fixedincome-db -v "${PWD}:/src" -w /src \
@@ -78,8 +100,65 @@ falha por falta da tabela. O próximo ciclo só ocorreria 6 horas depois; sem o 
 projeção de CDI e de IPCA+ falha até lá. Os motivos de a migration não rodar na partida estão nas
 [decisões técnicas](../README.md#decisões-técnicas) e num comentário do `Program.cs`.
 
-O Swagger fica em `http://localhost:8080/swagger`. As portas do PostgreSQL (5432) e da API (8080)
-ficam ligadas somente a `127.0.0.1`.
+O Swagger fica em `http://localhost:8080/swagger`. As portas do PostgreSQL (5432), da API (8080) e do login
+(8082) ficam ligadas somente a `127.0.0.1`. A API não depende do `auth` para subir: enquanto ela não
+conseguir ler as chaves dele, as rotas que pedem token respondem 503 a quem manda um token, e as públicas
+funcionam.
+
+### Entrar e obter o token
+
+As rotas da carteira pedem um token de acesso, emitido pelo serviço de login (ver
+[Autenticação](API.md#autenticação)). A conta de demonstração é `demo@example.com`, com a senha
+`rende-demonstracao`. As duas são públicas: estão no `docker-compose.yml`, e qualquer pessoa que leia o
+repositório as tem.
+
+No bash:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8082/api/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"demo@example.com","password":"rende-demonstracao"}' | grep -o '"accessToken":"[^"]*"' | cut -d'"' -f4)
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/assets
+```
+
+No PowerShell:
+
+```powershell
+$login = Invoke-RestMethod -Method Post -Uri http://localhost:8082/api/auth/login -ContentType 'application/json' -Body '{"email":"demo@example.com","password":"rende-demonstracao"}'
+$token = $login.data.accessToken
+Invoke-RestMethod -Uri http://localhost:8080/api/assets -Headers @{ Authorization = "Bearer $token" }
+```
+
+O token vale 15 minutos; depois disso a API responde 401, e é só entrar de novo. No Swagger, o botão
+"Authorize" recebe o token sem a palavra `Bearer`.
+
+Cada conta vê só a própria carteira. Para criar outra, chame `POST http://localhost:8082/api/auth/register`
+com um `email` e uma `password` de 15 caracteres ou mais. As rotas do login estão no
+[contrato dele](https://github.com/matheuscardosolazzarini/renda-fixa-auth/blob/main/docs/API.md).
+
+**Não apague o volume `auth-db-data` de um ambiente com carteira.** As contas criadas depois, inclusive a
+de demonstração, nascem com outro id: a carteira antiga continua no banco da API, mas ninguém mais a alcança.
+O `docker compose down -v` apaga todos os volumes, o do login e o da API.
+
+### Atualizar um ambiente que já existia
+
+Para quem já rodava este Compose antes da F18, a versão que trouxe o login.
+
+O `docker compose up --build -d` troca a API e acrescenta o login, mas **não migra o banco**. Até a
+migration, `/health` e as cotações respondem, um pedido sem token recebe 401, e as rotas da carteira
+respondem 500 a quem manda um token.
+
+A migration da F18 não roda enquanto houver investimento ou depósito, porque os que já existem não têm
+dono. **Não há como levar a carteira para a versão nova: é preciso apagá-la.** Quem quer guardá-la não
+deve atualizar. Se o `up` já foi feito, volte o código ao commit `36a1f78` e rode `docker compose up --build
+-d` de novo: sem a migration, o banco continua como estava.
+
+Para atualizar, nesta ordem:
+
+1. `docker compose up --build -d`.
+2. Siga [Apagar a carteira antes da migration da F18](#apagar-a-carteira-antes-da-migration-da-f18). Esse
+   passo apaga **todos os investimentos e depósitos**, sem volta.
+3. Aplique a migration com o comando `docker run` acima.
+4. `docker compose restart api`.
 
 ## Localmente, com o SDK
 
@@ -90,14 +169,21 @@ Os `packages.lock.json` fixam as dependências; restaure em modo bloqueado com
 os arquivos de lock.
 
 ```bash
-docker compose up -d db
+docker compose up -d db auth
 dotnet tool restore
 dotnet ef database update --project src/FixedIncome.Infrastructure --startup-project src/FixedIncome.Api
 dotnet run --project src/FixedIncome.Api
 ```
 
+O `auth` traz junto o `auth-db` e o `auth-migrator`, e o `appsettings.Development.json` já aponta para ele
+em `http://localhost:8082`. Sem o `auth`, a API sobe, mas, até ler as chaves dele, as rotas da carteira
+respondem 503 a quem manda um token. O token sai dos mesmos comandos de
+[Entrar e obter o token](#entrar-e-obter-o-token), com a porta 5124 no lugar da 8080.
+
 O `dotnet tool restore` não é opcional: o `dotnet-ef` está fixado como ferramenta local em
-`.config/dotnet-tools.json`, para que a versão usada aqui e no CI seja a mesma.
+`.config/dotnet-tools.json`, para que a versão usada aqui e no CI seja a mesma. Num banco com carteira de
+antes da F18, o `dotnet ef database update` recusa: veja
+[Apagar a carteira antes da migration da F18](#apagar-a-carteira-antes-da-migration-da-f18).
 
 ### Variável de ambiente que sobra no terminal
 
@@ -122,7 +208,9 @@ A opção `--connection` do `dotnet ef` vence o arquivo.
 ### Requisições de exemplo
 
 O arquivo `src/FixedIncome.Api/FixedIncome.Api.http` traz requisições de exemplo na ordem
-de um fluxo real: criar título, listar, registrar aporte, projetar, consolidar. No fim,
+de um fluxo real: entrar com a conta de demonstração, criar título, listar, registrar aporte, projetar,
+consolidar. Rode "Entrar" primeiro, contra `http://localhost:8082`: as requisições seguintes usam o token
+da resposta. No fim,
 consultam-se as cotações de CDI e IPCA e são feitas projeções de um CDB em CDI e de um CDB
 IPCA+. A variável de base no topo do arquivo aponta para a porta 5124, a do `dotnet run`; para
 a API em Docker (Compose ou imagem publicada, porta 8080), troque o número nessa linha.
@@ -146,11 +234,36 @@ As chaves são as do `appsettings.json`. Em variável de ambiente, o separador �
 | `Portfolio:MaxPositions` | `Portfolio__MaxPositions` | 1000 |
 | `AllowedHosts` | `AllowedHosts` | `localhost;127.0.0.1;[::1];api` |
 | `ForwardedHeaders:KnownNetworks` | `ForwardedHeaders__KnownNetworks__0`, `__1`... | vazio: só o loopback |
+| `Auth:JwksUrl` | `Auth__JwksUrl` | nenhum; o `appsettings.Development.json` traz `http://localhost:8082/.well-known/jwks.json` |
+| `Auth:Issuer` | `Auth__Issuer` | `rende-auth` |
+| `Auth:Audience` | `Auth__Audience` | `rende-api` |
 
 Connection string ausente, `Sgs:BaseUrl` inválido, `RateLimiting:WritesPerMinute` ou `RateLimiting:ReadsPerMinute`
 que não sejam inteiros positivos, `Portfolio:MaxPositions` que não seja inteiro positivo, `AllowedHosts` vazio
-ou ausente e CIDR inválido em `ForwardedHeaders:KnownNetworks` impedem a API de subir (exit code 1), com o
-motivo na saída de erro.
+ou ausente, CIDR inválido em `ForwardedHeaders:KnownNetworks`, `Auth:JwksUrl` ausente ou que não seja uma URL
+absoluta `http` ou `https` sem usuário e senha, e `Auth:Issuer` ou `Auth:Audience` ausentes ou em branco
+impedem a API de subir (exit code 1), com o motivo na saída de erro.
+
+### Login
+
+`Auth:JwksUrl` é o endereço da chave pública do
+[renda-fixa-auth](https://github.com/matheuscardosolazzarini/renda-fixa-auth), o
+`/.well-known/jwks.json` dele. `Auth:Issuer` e `Auth:Audience` precisam ser iguais a `Jwt:Issuer` e
+`Jwt:Audience` do serviço de login. O Compose define `Auth__JwksUrl` como
+`http://auth:8080/.well-known/jwks.json`.
+
+- **Fora da rede do Docker, use `https`, a não ser em `localhost`, na mesma máquina.** A API aceita `http`
+  porque dentro da rede do Compose não há TLS. Quem consegue alterar o que passa nesse caminho troca as chaves
+  e entra em qualquer conta.
+- O serviço de login só responde aos nomes da lista `AllowedHosts` dele, por padrão
+  `localhost;127.0.0.1;[::1];auth`. Chamado por outro nome, ele devolve 400, a API não lê as chaves e as
+  rotas da carteira dão 503. Acrescente o nome à lista dele.
+- A API sobe com o login fora do ar e volta a aceitar os tokens quando ele responde, sem reiniciar. A falha
+  de cada busca das chaves vai para o log da API.
+- Uma chave retirada do JWKS continua valendo por até 5 minutos ou, se o login caiu, até a primeira busca
+  que der certo depois disso. Reiniciar a API limpa o cache.
+
+Os tempos do cache de chaves são fixos no código e estão em [Chaves públicas](API.md#chaves-públicas-rn-24).
 
 ### Importação de cotações
 
@@ -224,10 +337,13 @@ de a imagem ser promovida, o próprio workflow a testa:
    artefato fica disponível por 7 dias, e baixá-lo exige login no GitHub.
 2. Publica a imagem com a tag do SHA do commit, `ghcr.io/matheuscardosolazzarini/renda-fixa-api:<sha>`.
    Desde a F11, publica também a imagem de migração, `:<sha>-migrator`, montada com o mesmo bundle.
-3. Aplica as migrations num PostgreSQL limpo rodando a imagem `<sha>-migrator` baixada do registro,
-   e sobe a imagem da API contra esse banco. A execução só passa se `/health` e `/api/assets`
-   responderem 200.
-4. Só depois disso move a tag `latest` para a mesma imagem, e só se o commit ainda for o topo da
+3. Aplica as migrations num PostgreSQL limpo rodando a imagem `<sha>-migrator` baixada do registro.
+4. Sobe o serviço de login, na versão que o `docker-compose.yml` fixa, com um banco próprio no mesmo
+   PostgreSQL. O passo falha se o arquivo não tiver exatamente um SHA do `renda-fixa-auth`.
+5. Sobe a imagem da API baixada do registro, apontando para esse login. A execução só passa se `/health`
+   responder 200, `/api/assets` sem token responder 401 e, com o token de uma conta cadastrada na hora,
+   200. Esse 200 é o que prova o banco, as migrations e a validação do token.
+6. Só depois disso move a tag `latest` para a mesma imagem, e só se o commit ainda for o topo da
    `main` naquele momento. Se a `main` já avançou (num re-run de uma execução antiga, por
    exemplo), o log traz um aviso e `latest` não se move.
 
@@ -246,7 +362,7 @@ O pacote nasceu privado no GHCR e hoje é público: o `docker pull` funciona sem
 O download do artefato vem compactado em zip. O bundle é um executável linux-x64, então roda em Linux ou
 no WSL. Ele lê a connection string pela mesma variável que a API,
 `ConnectionStrings__DefaultConnection`. O `--connection` é opcional, mas a variável é obrigatória mesmo
-assim, porque a fábrica do contexto a exige:
+assim, porque a fábrica do contexto a exige. As chaves `Auth:*` não são necessárias para o bundle:
 
 ```bash
 chmod +x efbundle
@@ -299,10 +415,18 @@ confirmação: `./efbundle 0` remove as tabelas da aplicação, com os dados, e 
 migrations (`__EFMigrationsHistory`), vazio. Confira o banco apontado pela connection string antes de
 rodar.
 
+Voltar só a F18 é `./efbundle 20261208051345_F14AssetConcurrencyToken`, para rodar de novo uma versão
+anterior da API. A volta tira a coluna do dono: **as carteiras de todas as contas ficam juntas, e os donos se
+perdem**. A versão anterior não pede token e mostra tudo a quem chamar. Para migrar de novo para a F18, é
+preciso [apagar todos os investimentos e depósitos](#apagar-a-carteira-antes-da-migration-da-f18).
+
 ### Ler um erro do bundle
 
 A causa vem na primeira linha da saída, e a pilha completa vem depois (comportamento padrão do EF). Leia
-a primeira linha. Alguns exemplos:
+a primeira linha. A exceção é a recusa da migration da F18, `Ainda há investimentos ou depósitos sem dono`:
+a saída começa por `Applying migration`, e a mensagem vem na última linha. Nada foi alterado; veja [Apagar a
+carteira antes da migration da F18](#apagar-a-carteira-antes-da-migration-da-f18). Outros exemplos, que vêm
+na primeira linha:
 
 - `28P01: password authentication failed`: usuário ou senha errados;
 - `Name or service not known` ou `Connection refused`: host ou porta errados;
@@ -324,34 +448,45 @@ banco certo. Confira o nome do banco na connection string antes de rodar o bundl
 
 ### Rodar a imagem
 
-Suba o banco do Compose e aplique o bundle antes da API. Se o serviço `api` do Compose estiver rodando,
-ele ocupa a porta 8080: pare-o antes com `docker compose stop api`. A imagem publicada roda em
-Production, sem Swagger: o endereço `/swagger` vale só para o Compose deste repositório, que usa
-Development. Depois:
+Suba o banco e o login do Compose com `docker compose up -d db auth` e aplique o bundle antes da API. Se o
+serviço `api` do Compose estiver rodando, ele ocupa a porta 8080: pare-o antes com `docker compose stop api`.
+A imagem publicada roda em Production, sem Swagger: o endereço `/swagger` vale só para o Compose deste
+repositório, que usa Development. Sem `Auth__JwksUrl` ela sai com código 1.
+
+Os comandos abaixo põem o contêiner na rede do Compose, onde o banco responde por `db` e o login por `auth`.
+A rede leva o nome do projeto (por padrão, `renda-fixa-api_default`; confira com `docker network ls`):
 
 ```bash
 docker pull ghcr.io/matheuscardosolazzarini/renda-fixa-api:latest
-docker run -d --name renda-fixa-api-ghcr -p 127.0.0.1:8080:8080 \
-  -e ConnectionStrings__DefaultConnection="Host=host.docker.internal;Port=5432;Database=fixedincome;Username=fixedincome;Password=fixedincome" \
+docker run -d --name renda-fixa-api-ghcr --network renda-fixa-api_default -p 127.0.0.1:8080:8080 \
+  -e ConnectionStrings__DefaultConnection="Host=db;Port=5432;Database=fixedincome;Username=fixedincome;Password=fixedincome" \
+  -e Auth__JwksUrl=http://auth:8080/.well-known/jwks.json \
   ghcr.io/matheuscardosolazzarini/renda-fixa-api:latest
 ```
 
 No PowerShell 5.1 a `\` não continua a linha: escreva o `docker run` numa linha só.
 
 ```powershell
-docker run -d --name renda-fixa-api-ghcr -p 127.0.0.1:8080:8080 -e "ConnectionStrings__DefaultConnection=Host=host.docker.internal;Port=5432;Database=fixedincome;Username=fixedincome;Password=fixedincome" ghcr.io/matheuscardosolazzarini/renda-fixa-api:latest
+docker run -d --name renda-fixa-api-ghcr --network renda-fixa-api_default -p 127.0.0.1:8080:8080 -e "ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=fixedincome;Username=fixedincome;Password=fixedincome" -e Auth__JwksUrl=http://auth:8080/.well-known/jwks.json ghcr.io/matheuscardosolazzarini/renda-fixa-api:latest
 ```
 
-`host.docker.internal` é o host do banco a partir do contêiner no Docker Desktop (Windows e
-macOS). No Linux, essa ponte não existe por padrão: troque `-p 127.0.0.1:8080:8080` por
-`--network host`, troque o host por `localhost` e acrescente `-e ASPNETCORE_URLS=http://127.0.0.1:8080`.
-Com `--network host` a imagem escuta em todas as interfaces; essa variável a deixa só em loopback.
+Para um banco ou um login fora dessa rede, tire o `--network` e troque os endereços:
+
+- `host.docker.internal` é a máquina vista do contêiner no Docker Desktop (Windows e macOS). Serve para o
+  banco. O login do Compose recusa esse nome com 400, e a API responde 503: acrescente o nome à lista
+  `AllowedHosts` dele.
+- No Linux, essa ponte não existe por padrão: troque `-p 127.0.0.1:8080:8080` por `--network host`, use
+  `localhost` nos endereços e acrescente `-e ASPNETCORE_URLS=http://127.0.0.1:8080`. Com `--network host` a
+  imagem escuta em todas as interfaces; essa variável a deixa só em loopback.
+- Fora da rede do Docker, `Auth__JwksUrl` precisa ser `https`, a não ser em `localhost`, na mesma máquina
+  (veja [Login](#login)).
 
 ### Ordem de subida
 
 Aplique o bundle antes de subir a imagem. Se ela subiu antes, enquanto o
-bundle não for aplicado `GET /health` continua respondendo 200, mas todo `/api/*` responde 500
-(as tabelas não existem). Depois de aplicar o bundle, as rotas de `/api/*` voltam a responder 200 sem
-reiniciar a API. Com a importação ligada, porém, a da partida já falhou por falta da tabela
-`index_rate`, e o próximo ciclo só ocorre em 6 horas: até lá a projeção de CDI e de IPCA+ falha.
+bundle não for aplicado `GET /health` continua respondendo 200, mas as rotas de `/api/*` que consultam o
+banco respondem 500 (as tabelas não existem); nas rotas da carteira, quem não manda token recebe 401.
+Depois de aplicar o bundle, as rotas de `/api/*` voltam a responder 200 sem reiniciar a API. Com a importação
+ligada, porém, a da partida já falhou por falta da tabela `index_rate`, e o próximo ciclo só ocorre em 6
+horas: até lá a projeção de CDI e de IPCA+ falha.
 Reinicie o contêiner (`docker restart renda-fixa-api-ghcr`) para a importação rodar de novo.

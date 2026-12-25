@@ -5,7 +5,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IDeleteAssetUseCase
 {
-    Task<ApiResponse<object>> ExecuteAsync(Guid id);
+    Task<ApiResponse<object>> ExecuteAsync(Guid ownerId, Guid id);
 }
 
 public class DeleteAssetUseCase : IDeleteAssetUseCase
@@ -19,16 +19,16 @@ public class DeleteAssetUseCase : IDeleteAssetUseCase
         _positionRepository = positionRepository;
     }
 
-    public async Task<ApiResponse<object>> ExecuteAsync(Guid id)
+    public async Task<ApiResponse<object>> ExecuteAsync(Guid ownerId, Guid id)
     {
-        var asset = await _assetRepository.GetByIdAsync(id);
+        var asset = await _assetRepository.GetByIdAsync(ownerId, id);
 
         if (asset is null)
         {
             return AssetNotFound.Response<object>(id);
         }
 
-        var positions = await _positionRepository.GetByAssetIdAsync(id);
+        var positions = await _positionRepository.GetByAssetIdAsync(ownerId, id);
 
         if (positions.Any())
         {

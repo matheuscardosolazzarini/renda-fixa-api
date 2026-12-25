@@ -13,6 +13,7 @@ Três frentes garantem o que os testes de unidade sozinhos não garantem: a pers
 - [Cobertura](#cobertura)
 - [O que os testes cobrem](#o-que-os-testes-cobrem)
 - [Integração com PostgreSQL real](#integração-com-postgresql-real)
+- [Login e carteira por conta](#login-e-carteira-por-conta)
 - [Regras de arquitetura](#regras-de-arquitetura)
 - [Mutation testing](#mutation-testing)
 
@@ -80,13 +81,33 @@ que muda entre as duas imagens.
 Um banco-modelo recebe as migrations, e cada teste ganha um banco próprio copiado dele, descartado no
 fim. Assim o teste enxerga o esquema real e nenhum teste vê os dados de outro.
 
+## Login e carteira por conta
+
+Os testes não precisam do `renda-fixa-auth` nem de rede externa. Um emissor de teste gera o par de chaves e
+assina os tokens, e um servidor de JWKS em `127.0.0.1`, em porta aleatória, publica a chave pública. Nenhuma
+chave fica no repositório. Nos testes da API, o cliente padrão manda o token de uma conta fixa; há um para
+outra conta e um sem token.
+
+- **Negado por padrão.** Um teste percorre todas as rotas registradas: as públicas precisam ser iguais a uma
+  lista fixa, e as outras respondem 401 sem token. Abrir uma rota exige mudar o teste.
+- **Token.** Cada recusa da RN-23 tem, ao lado, um token válido que só difere no campo testado. Outro teste
+  confere que o token não aparece no log.
+- **Chaves públicas.** O cache é testado contra um servidor HTTP de verdade, com relógio controlado: serviço
+  fora do ar, lento, resposta grande demais, chave trocada e os limites de 5 segundos e de 5 minutos.
+- **Duas contas.** As rotas que recebem id são tentadas com o id da outra conta: a resposta é igual à de um
+  id que não existe, e os dados dela não mudam. Listas, resumo e teto só enxergam a própria conta.
+- **Migração.** Banco vazio, banco com carteira (recusa sem alterar nada), depois do comando de limpeza e a
+  volta. O teste lê o comando de limpeza do [EXECUCAO.md](EXECUCAO.md#apagar-a-carteira-antes-da-migration-da-f18):
+  mudar aquela linha muda o teste.
+
 ## Regras de arquitetura
 
 O projeto `FixedIncome.Architecture.Tests` usa o NetArchTest.Rules 1.3.2 para verificar as dependências
 entre camadas: `Domain` não depende de outras camadas nem de pacotes de infraestrutura; `Application`
 não depende de `Infrastructure` nem de `Api`; os controllers não dependem de `Infrastructure` nem de EF
-Core; e nenhum tipo de `Domain`, `Application` ou `Api` (controllers ou não) depende de `DbContext` nem
-de Npgsql. Como são testes comuns, uma violação quebra o build do CI. Não exige Docker.
+Core; nenhum tipo de `Domain`, `Application` ou `Api` (controllers ou não) depende de `DbContext` nem
+de Npgsql; e `Domain` e `Application` não dependem de `Microsoft.IdentityModel`, a biblioteca de token.
+Como são testes comuns, uma violação quebra o build do CI. Não exige Docker.
 
 ## Mutation testing
 

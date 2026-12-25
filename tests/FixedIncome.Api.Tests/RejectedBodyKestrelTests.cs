@@ -68,16 +68,39 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
         return start + new string('a', bytes - start.Length - end.Length) + end;
     }
 
+    // RN-23: sem token o pedido nem chega à leitura do corpo (D-8).
+    [Theory]
+    [InlineData("sem-token-grande", "Content-Length: 31000000\r\n")]
+    [InlineData("sem-token-pedacos", "Transfer-Encoding: chunked\r\n")]
+    public async Task Sem_token_o_corpo_nao_e_lido_e_a_resposta_e_401(string testCase, string lengthHeader)
+    {
+        // Arrange
+        var request = RawPost($"/api/assets?caso={testCase}", lengthHeader, string.Empty, string.Empty);
+
+        // Act
+        var (status, _, responseBody) = await SendRawAsync(api.Port, request);
+
+        // Assert
+        Assert.Equal(401, status);
+        Assert.Contains("\"message\":\"Entre na sua conta para continuar.\"", responseBody);
+    }
+
+    private static string Bearer() =>
+        $"Authorization: Bearer {TestIdentityProvider.CreateToken(TestIdentityProvider.AccountId)}\r\n";
+
+    private static string RawPost(string path, string lengthHeader, string body, string authorizationHeader) =>
+        $"POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
+        + $"{authorizationHeader}{lengthHeader}Connection: close\r\n\r\n{body}";
+
     private async Task AssertReadAsync(string testCase, string lengthHeader, string body)
     {
         // Arrange
         var path = $"/api/assets?caso={testCase}";
-        var request = $"POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
-            + $"{lengthHeader}Connection: close\r\n\r\n{body}";
+        var request = RawPost(path, lengthHeader, body, Bearer());
         var logStart = api.LogLength;
 
         // Act
-        var (status, responseBody) = await SendRawAsync(api.Port, request);
+        var (status, _, responseBody) = await SendRawAsync(api.Port, request);
         var log = await api.WaitForLogAsync($@"Request finished .*caso={testCase} ", logStart);
 
         // Assert
@@ -91,18 +114,19 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
     {
         // Arrange
         var path = $"/api/assets?caso={testCase}";
-        var request = $"POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n"
-            + $"{lengthHeader}Connection: close\r\n\r\n{body}";
+        var request = RawPost(path, lengthHeader, body, Bearer());
 
         // A saída do processo é compartilhada pelos casos: interessa só o que vier deste pedido.
         var logStart = api.LogLength;
 
         // Act
-        var (status, responseBody) = await SendRawAsync(api.Port, request);
+        var (status, headers, responseBody) = await SendRawAsync(api.Port, request);
         var log = await api.WaitForLogAsync($@"Request finished .*caso={testCase} ", logStart);
 
         // Assert
         Assert.Equal(expectedStatus, status);
+        // RN-25: o erro escrito por fora do resto do pipeline também leva o cabeçalho.
+        Assert.Contains("\r\nCache-Control: no-store\r\n", headers + "\r\n");
         Assert.Equal(
             $$"""{"statusCode":{{expectedStatus}},"success":false,"message":"{{expectedMessage}}","data":null,"fields":[]}""",
             responseBody);
@@ -110,7 +134,7 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
         Assert.Contains("info: FixedIncome.Api.Middleware.ExceptionHandlingMiddleware", log);
     }
 
-    private static async Task<(int Status, string Body)> SendRawAsync(int port, string request)
+    private static async Task<(int Status, string Headers, string Body)> SendRawAsync(int port, string request)
     {
         using var timeout = new CancellationTokenSource(Timeout);
         using var client = new TcpClient();
@@ -135,7 +159,7 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
         return Parse(received.ToArray());
     }
 
-    private static (int Status, string Body) Parse(byte[] response)
+    private static (int Status, string Headers, string Body) Parse(byte[] response)
     {
         var headerEnd = response.AsSpan().IndexOf("\r\n\r\n"u8);
         var headers = Encoding.ASCII.GetString(response, 0, headerEnd);
@@ -143,7 +167,7 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
         var rest = response.AsSpan(headerEnd + 4);
         if (!headers.Contains("Transfer-Encoding: chunked", StringComparison.OrdinalIgnoreCase))
         {
-            return (status, Encoding.UTF8.GetString(rest));
+            return (status, headers, Encoding.UTF8.GetString(rest));
         }
 
         using var body = new MemoryStream();
@@ -153,7 +177,7 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
             var size = int.Parse(Encoding.ASCII.GetString(rest[..lineEnd]), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             if (size == 0)
             {
-                return (status, Encoding.UTF8.GetString(body.ToArray()));
+                return (status, headers, Encoding.UTF8.GetString(body.ToArray()));
             }
 
             body.Write(rest.Slice(lineEnd + 2, size));
@@ -188,6 +212,8 @@ public sealed class RejectedBodyKestrelTests(RejectedBodyKestrelTests.ApiProcess
             // O corpo é recusado antes de qualquer acesso ao banco.
             startInfo.Environment["ConnectionStrings__DefaultConnection"] =
                 "Host=sem-banco;Database=teste;Username=teste;Password=teste";
+            // Aqui, e não no Configure, que as classes derivadas sobrescrevem.
+            startInfo.Environment["Auth__JwksUrl"] = TestIdentityProvider.JwksUrl;
             Configure(startInfo);
 
             _process = new Process { StartInfo = startInfo };

@@ -19,6 +19,7 @@ public class CreatePositionUseCaseTests
     private static FixedIncomeAsset CriarTitulo()
     {
         return new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
     }
@@ -34,7 +35,7 @@ public class CreatePositionUseCaseTests
         var request = new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(201, response.StatusCode);
@@ -53,7 +54,7 @@ public class CreatePositionUseCaseTests
         var request = new CreatePositionRequest(Guid.NewGuid(), 1_000m, new DateOnly(2025, 6, 1));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -71,7 +72,7 @@ public class CreatePositionUseCaseTests
         var request = new CreatePositionRequest(asset.Id, 1_000m, asset.IssueDate.AddDays(-1));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -88,6 +89,7 @@ public class CreatePositionUseCaseTests
     private static FixedIncomeAsset CriarTituloLongo()
     {
         return new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2019, 1, 1), new DateOnly(2032, 1, 1));
     }
@@ -107,7 +109,7 @@ public class CreatePositionUseCaseTests
         var request = new CreatePositionRequest(asset.Id, 1_000m, DateOnly.Parse(date));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -130,7 +132,7 @@ public class CreatePositionUseCaseTests
         var request = new CreatePositionRequest(asset.Id, 1_000m, DateOnly.Parse(date));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(201, response.StatusCode);
@@ -148,7 +150,7 @@ public class CreatePositionUseCaseTests
         var request = new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -167,7 +169,7 @@ public class CreatePositionUseCaseTests
         var request = new CreatePositionRequest(asset.Id, 9999999999999999.99m, new DateOnly(2025, 6, 1));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(201, response.StatusCode);
@@ -185,7 +187,7 @@ public class CreatePositionUseCaseTests
         var request = new CreatePositionRequest(asset.Id, 10_000_000_000_000_000m, new DateOnly(2025, 6, 1));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -203,7 +205,7 @@ public class CreatePositionUseCaseTests
         var useCase = new CreatePositionUseCase(positionRepository, new FixedIncomeAssetRepositoryStub(asset), new HolidayRepositoryStub(TestMarket.Holidays()), SemAtingirOTeto);
 
         // Act
-        var response = await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
 
         // Assert
         Assert.Equal(409, response.StatusCode);
@@ -223,7 +225,7 @@ public class CreatePositionUseCaseTests
         var request = new CreatePositionRequest(asset.Id, 10.999m, new DateOnly(2025, 6, 1));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -243,7 +245,7 @@ public class CreatePositionUseCaseTests
             new HolidayRepositoryStub(TestMarket.Holidays()), new PortfolioLimits(Cap));
 
         // Act
-        var response = await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
 
         // Assert
         Assert.Equal(201, response.StatusCode);
@@ -263,7 +265,7 @@ public class CreatePositionUseCaseTests
             new HolidayRepositoryStub(TestMarket.Holidays()), new PortfolioLimits(Cap));
 
         // Act
-        var response = await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -281,7 +283,7 @@ public class CreatePositionUseCaseTests
             new HolidayRepositoryStub(TestMarket.Holidays()), new PortfolioLimits(Cap));
 
         // Act
-        var response = await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new CreatePositionRequest(asset.Id, 1_000m, new DateOnly(2025, 6, 1)));
 
         // Assert
         Assert.Equal("Sua carteira chegou ao limite de 1.000 depósitos e não aceita novos.", response.Message);
@@ -299,7 +301,7 @@ public class CreatePositionUseCaseTests
             new HolidayRepositoryStub(TestMarket.Holidays()), new PortfolioLimits(Cap));
 
         // Act
-        var response = await useCase.ExecuteAsync(new CreatePositionRequest(Guid.NewGuid(), 1_000m, new DateOnly(2025, 6, 1)));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new CreatePositionRequest(Guid.NewGuid(), 1_000m, new DateOnly(2025, 6, 1)));
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -324,7 +326,7 @@ public class CreatePositionUseCaseTests
             asset.Id, decimal.Parse(amount, CultureInfo.InvariantCulture), DateOnly.Parse(date));
 
         // Act
-        var response = await useCase.ExecuteAsync(request);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, request);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -352,10 +354,10 @@ public class CreatePositionUseCaseTests
             _asset = asset;
         }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<FixedIncomeAsset>()));
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(_asset);
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_asset));
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
 
@@ -371,14 +373,14 @@ public class CreatePositionUseCaseTests
         public bool ConcurrencyConflict { get; init; }
         public int Count { get; init; }
 
-        public Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(Enumerable.Empty<Position>());
+        public Task<IEnumerable<Position>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<Position>()));
 
-        public Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<Position?>(null);
+        public Task<Position?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult<Position?>(null));
 
-        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Enumerable.Empty<Position>());
+        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid ownerId, Guid assetId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<Position>()));
 
-        public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(Count);
+        public Task<int> CountAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(Count));
 
         public Task AddAsync(Position position, FixedIncomeAsset asset)
         {

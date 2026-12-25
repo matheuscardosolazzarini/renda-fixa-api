@@ -200,6 +200,7 @@ public class PositionIpcaProjectionTests
     private static FixedIncomeAsset CriarAsset(decimal rate)
     {
         return new FixedIncomeAsset(
+            TestOwner.Id,
             "Título IPCA+", "Emissor Teste", AssetType.Cdb, IndexType.Ipca, rate,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
     }

@@ -24,8 +24,11 @@ referência, já descontado o imposto devido.
 - Projeta um aporte, um título ou a carteira inteira para uma data, inclusive futura.
 - Importa do Banco Central as cotações de CDI e IPCA e devolve a variação acumulada e a mensal.
 - Responde os erros em português, com o texto pronto para a pessoa e os campos que causaram o erro.
+- Exige o token de acesso emitido pelo serviço de login,
+  [renda-fixa-auth](https://github.com/matheuscardosolazzarini/renda-fixa-auth), e mostra a cada conta só a
+  própria carteira. As cotações e o `/health` são públicos.
 
-Ficam de fora autenticação, resgate parcial e marcação a mercado. As rotas, as regras e os erros estão em
+Ficam de fora resgate parcial e marcação a mercado. As rotas, as regras e os erros estão em
 [docs/API.md](docs/API.md).
 
 ## Como rodar
@@ -39,10 +42,13 @@ docker compose up -d
 ```
 
 Abra `http://localhost:8090`. Na primeira vez, a importação das cotações pode levar até 3 minutos. O
-Compose do app fixa a versão da API com que foi testado, que pode estar atrás desta `main`.
+Compose do app fixa a versão da API com que foi testado, que pode estar atrás desta `main`: hoje é uma
+anterior ao login, porque o app ainda não tem a tela de entrada.
 
-Para subir só a API a partir deste código, com o Swagger, siga
-[docs/EXECUCAO.md](docs/EXECUCAO.md#a-api-com-docker-sem-instalar-o-sdk).
+Para subir a API e o serviço de login a partir deste código, com o Swagger, siga
+[docs/EXECUCAO.md](docs/EXECUCAO.md#a-api-com-docker-sem-instalar-o-sdk). Quem já tinha esse ambiente precisa
+antes ler [como atualizar](docs/EXECUCAO.md#atualizar-um-ambiente-que-já-existia): a carteira antiga tem de
+ser apagada.
 
 ## Exemplo de chamada
 
@@ -50,6 +56,7 @@ Um CDB prefixado a 10% ao ano, com R$ 1.000 aplicados em 01/04/2025. Quanto ele 
 
 ```
 GET /api/positions/{id}/projection?referenceDate=2025-04-22
+Authorization: Bearer <token>
 ```
 
 ```json
@@ -135,19 +142,19 @@ As demais estão em [docs/API.md](docs/API.md#decisões-de-implementação).
 
 ## Qualidade em números
 
-Medição de 23/12/2026, na F17.
+Medição de 24/12/2026, na F18.
 
 | Camada | Testes | Linha | Ramo |
 |---|---|---|---|
-| Domain | 836 | 98,6% | 100% |
-| Application | 264 | 96,0% | 97,3% |
-| Infrastructure | 231 | 97,4% | 97,6% |
-| Api | 488 | 99,6% | 97,1% |
+| Domain | 840 | 98,6% | 100% |
+| Application | 267 | 96,0% | 97,3% |
+| Infrastructure | 245 | 97,4% | 97,6% |
+| Api | 753 | 99,7% | 97,8% |
 | Architecture | 8 | não se aplica | não se aplica |
-| **Total** | **1827** | | |
+| **Total** | **2113** | | |
 
-- **Mutation score do Domain: 96,28%**, com 23 mutantes sobreviventes
-  ([validação da F17](docs/VALIDACAO-F17.md)). O Stryker.NET altera o código e confere se algum teste falha;
+- **Mutation score do Domain: 96,30%**, com 23 mutantes sobreviventes
+  ([validação da F18](docs/VALIDACAO-F18.md)). O Stryker.NET altera o código e confere se algum teste falha;
   abaixo de 80%, o comando reprova.
 - Os testes de repositório e os de ponta a ponta rodam contra um PostgreSQL 16 real, com Testcontainers.
 - A cada merge na `main` que muda o código, a imagem só vira `latest` depois de um smoke test com banco

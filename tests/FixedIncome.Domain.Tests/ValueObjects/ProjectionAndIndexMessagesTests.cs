@@ -319,6 +319,7 @@ public class ProjectionAndIndexMessagesTests
     private static PositionProjection Project(IndexType indexType, string deposit, string reference, MarketData market)
     {
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB", "Banco X", AssetType.Cdb, indexType, indexType == IndexType.Cdi ? 100m : 10m,
             Date("2025-01-02"), Date("2035-01-02"));
         var position = new Position(asset, 1_000m, Date(deposit));

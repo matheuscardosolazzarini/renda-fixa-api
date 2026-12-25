@@ -17,6 +17,12 @@ public class FixedIncomeAssetConfiguration : IEntityTypeConfiguration<FixedIncom
             .HasColumnName("id")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        builder.Property(a => a.OwnerId)
+            .HasColumnName("owner_id");
+
+        // Toda leitura da carteira filtra pelo dono (RN-26).
+        builder.HasIndex(a => a.OwnerId);
+
         builder.Property(a => a.Name)
             .HasColumnName("name")
             .IsRequired()

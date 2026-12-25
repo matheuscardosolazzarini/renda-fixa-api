@@ -172,6 +172,7 @@ public class ProjectionCancellationForwardingTests(PostgreSqlFixture postgres) :
         public RepositoriesStub()
         {
             Asset = new FixedIncomeAsset(
+                TestIdentityProvider.AccountId,
                 "Título Teste", "Emissor Teste", AssetType.Cdb, IndexType.PreFixed, 10m,
                 new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
             Position = new Position(Asset, 1_000m, new DateOnly(2026, 1, 5));
@@ -183,19 +184,19 @@ public class ProjectionCancellationForwardingTests(PostgreSqlFixture postgres) :
 
         public List<(string Read, CancellationToken Token)> Calls { get; } = [];
 
-        Task<IEnumerable<Position>> IPositionRepository.GetAllAsync(CancellationToken cancellationToken) =>
+        Task<IEnumerable<Position>> IPositionRepository.GetAllAsync(Guid ownerId, CancellationToken cancellationToken) =>
             Record<IEnumerable<Position>>("positions", cancellationToken, [Position]);
 
-        Task<Position?> IPositionRepository.GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Task<Position?> IPositionRepository.GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken) =>
             Record<Position?>("position", cancellationToken, Position);
 
-        Task<IEnumerable<Position>> IPositionRepository.GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken) =>
+        Task<IEnumerable<Position>> IPositionRepository.GetByAssetIdAsync(Guid ownerId, Guid assetId, CancellationToken cancellationToken) =>
             Record<IEnumerable<Position>>("positionsByAsset", cancellationToken, [Position]);
 
-        Task<IEnumerable<FixedIncomeAsset>> IFixedIncomeAssetRepository.GetAllAsync(CancellationToken cancellationToken) =>
+        Task<IEnumerable<FixedIncomeAsset>> IFixedIncomeAssetRepository.GetAllAsync(Guid ownerId, CancellationToken cancellationToken) =>
             Record<IEnumerable<FixedIncomeAsset>>("assets", cancellationToken, [Asset]);
 
-        Task<FixedIncomeAsset?> IFixedIncomeAssetRepository.GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        Task<FixedIncomeAsset?> IFixedIncomeAssetRepository.GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken) =>
             Record<FixedIncomeAsset?>("asset", cancellationToken, Asset);
 
         Task<IEnumerable<Holiday>> IHolidayRepository.GetAllAsync(CancellationToken cancellationToken) =>
@@ -213,7 +214,7 @@ public class ProjectionCancellationForwardingTests(PostgreSqlFixture postgres) :
 
         public Task<IndexRate?> GetLastBeforeAsync(IndexType indexType, DateOnly date) => throw new NotSupportedException();
 
-        public Task<int> CountAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<int> CountAsync(Guid ownerId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task AddAsync(Position position, FixedIncomeAsset asset) => throw new NotSupportedException();
 

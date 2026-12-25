@@ -10,7 +10,7 @@ namespace FixedIncome.Application.UseCases;
 
 public interface IGetAssetProjectionUseCase
 {
-    Task<ApiResponse<AssetProjectionResponse>> ExecuteAsync(Guid id, DateOnly? referenceDate, CancellationToken cancellationToken = default);
+    Task<ApiResponse<AssetProjectionResponse>> ExecuteAsync(Guid ownerId, Guid id, DateOnly? referenceDate, CancellationToken cancellationToken = default);
 }
 
 public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
@@ -29,18 +29,18 @@ public class GetAssetProjectionUseCase : IGetAssetProjectionUseCase
         _projector = projector;
     }
 
-    public async Task<ApiResponse<AssetProjectionResponse>> ExecuteAsync(Guid id, DateOnly? referenceDate, CancellationToken cancellationToken = default)
+    public async Task<ApiResponse<AssetProjectionResponse>> ExecuteAsync(Guid ownerId, Guid id, DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
         // O 404 vem antes de qualquer carregamento de calendário ou de mercado: um erro de calendário
         // não pode encobrir a inexistência do título.
-        var asset = await _assetRepository.GetByIdAsync(id, cancellationToken);
+        var asset = await _assetRepository.GetByIdAsync(ownerId, id, cancellationToken);
 
         if (asset is null)
         {
             return AssetNotFound.Response<AssetProjectionResponse>(id);
         }
 
-        var positions = await _positionRepository.GetByAssetIdAsync(id, cancellationToken);
+        var positions = await _positionRepository.GetByAssetIdAsync(ownerId, id, cancellationToken);
         var assets = new Dictionary<Guid, FixedIncomeAsset> { [asset.Id] = asset };
 
         ProjectionResult projected;

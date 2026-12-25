@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Text.Json;
 using FixedIncome.Infrastructure.Context;
 using FixedIncome.Tests.Shared;
@@ -17,9 +18,21 @@ public abstract class ApiTestBase : IDisposable
     protected HttpClient Client { get; }
     protected IServiceProvider Services => _factory.Services;
 
+    // Com o token da conta fixa dos testes (RN-23): é o Client e o que quase todo teste usa.
+    protected HttpClient CreateClient() => CreateClient(TestIdentityProvider.AccountId);
+
+    protected HttpClient CreateClient(Guid accountId)
+    {
+        var client = CreateAnonymousClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", TestIdentityProvider.CreateToken(accountId));
+
+        return client;
+    }
+
     // Os mesmos handlers do CreateClient() do WebApplicationFactory, mais o verificador das
     // mensagens de 4xx (F16): qualquer teste que receba uma mensagem técnica falha.
-    protected HttpClient CreateClient() => _factory.CreateDefaultClient(
+    protected HttpClient CreateAnonymousClient() => _factory.CreateDefaultClient(
         new RedirectHandler(), new CookieContainerHandler(), new ErrorMessageRulesHandler());
 
     protected ApiTestBase(PostgreSqlFixture postgres)
@@ -40,6 +53,7 @@ public abstract class ApiTestBase : IDisposable
                 // O job de importação chama o Banco Central: nos testes fica desligado, para
                 // nenhum teste depender da internet.
                 builder.UseSetting("IndexRatesImport:Enabled", "false");
+                builder.UseSetting("Auth:JwksUrl", TestIdentityProvider.JwksUrl);
                 ConfigureTestSettings(builder);
 
                 builder.ConfigureServices(services =>

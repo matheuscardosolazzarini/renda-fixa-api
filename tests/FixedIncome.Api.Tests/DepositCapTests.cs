@@ -79,15 +79,38 @@ public class DepositCapTests(PostgreSqlFixture postgres) : ApiTestBase(postgres)
         Assert.Equal(300m, json.RootElement.GetProperty("data").GetProperty("totalInvestedAmount").GetDecimal());
     }
 
-    private async Task<Guid> CreateAssetAsync()
+    [Fact]
+    public async Task Conta_no_teto_nao_impede_a_outra_de_depositar()
     {
-        var response = await Client.PostAsJsonAsync("/api/assets", WriteRateLimitTestRequests.CreateAssetRequest());
+        // Arrange
+        using var otherClient = CreateClient(Guid.NewGuid());
+        var otherAssetId = await CreateAssetAsync(otherClient);
+        await DepositAsync(otherAssetId, client: otherClient);
+        await DepositAsync(otherAssetId, client: otherClient);
+        var assetId = await CreateAssetAsync();
+
+        // Act
+        var first = await DepositAsync(assetId);
+        var second = await DepositAsync(assetId);
+        var third = await DepositAsync(assetId);
+        var otherThird = await DepositAsync(otherAssetId, client: otherClient);
+
+        // Assert: a contagem de cada conta ignora os depósitos da outra.
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        await AssetAndDepositMessagesTests.AssertErrorAsync(third, HttpStatusCode.BadRequest, CapMessage);
+        await AssetAndDepositMessagesTests.AssertErrorAsync(otherThird, HttpStatusCode.BadRequest, CapMessage);
+    }
+
+    private async Task<Guid> CreateAssetAsync(HttpClient? client = null)
+    {
+        var response = await (client ?? Client).PostAsJsonAsync("/api/assets", WriteRateLimitTestRequests.CreateAssetRequest());
         using var json = await ReadJsonAsync(response);
         return json.RootElement.GetProperty("data").GetProperty("id").GetGuid();
     }
 
-    private Task<HttpResponseMessage> DepositAsync(Guid assetId, int amount = 100) =>
-        Client.PostAsJsonAsync(
+    private Task<HttpResponseMessage> DepositAsync(Guid assetId, int amount = 100, HttpClient? client = null) =>
+        (client ?? Client).PostAsJsonAsync(
             "/api/positions", new { assetId, investedAmount = amount, applicationDate = "2025-06-02" });
 
     private async Task<int> CountPositionsAsync()
@@ -100,7 +123,8 @@ public class DepositCapTests(PostgreSqlFixture postgres) : ApiTestBase(postgres)
     private async Task<Guid> AddPositionBypassingCapAsync(Guid assetId)
     {
         using var scope = Services.CreateScope();
-        var asset = await scope.ServiceProvider.GetRequiredService<IFixedIncomeAssetRepository>().GetByIdAsync(assetId);
+        var asset = await scope.ServiceProvider.GetRequiredService<IFixedIncomeAssetRepository>()
+            .GetByIdAsync(TestIdentityProvider.AccountId, assetId);
         var position = new Position(asset!, 100m, new DateOnly(2025, 6, 2));
         await scope.ServiceProvider.GetRequiredService<IPositionRepository>().AddAsync(position, asset!);
         return position.Id;

@@ -18,13 +18,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 1, 1));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 1, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 1, 1));
 
         // Assert: caso 1.3 da spec (2025 tem 252 dias úteis, então o fator é 1,10 exato).
         Assert.Equal(200, response.StatusCode);
@@ -42,13 +43,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 1, 1));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 1, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 1, 1));
 
         // Assert: 365 dias corridos não pagam IOF; título pré-fixado nunca é estimado.
         Assert.Equal(0m, response.Data!.IofRate);
@@ -66,13 +68,14 @@ public class GetPositionProjectionUseCaseTests
         // - IR de 22,5% sobre o rendimento menos o IOF: 22,5% de (4,93 - 1,48 = 3,45) = 0,77625,
         //   arredondado para 0,78; líquido 1.004,93 - 1,48 - 0,78 = 1.002,67.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -90,13 +93,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: mesmo caso do teste anterior (caso 1a da spec da F13): líquido 1.002,67 sobre 1.000.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -111,7 +115,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCaso(position: null, asset: null);
 
         // Act
-        var response = await useCase.ExecuteAsync(Guid.NewGuid(), new DateOnly(2026, 1, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, Guid.NewGuid(), new DateOnly(2026, 1, 1));
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -122,13 +126,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 1, 1));
         var useCase = CriarCaso(position, asset: null);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 1, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 1, 1));
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -140,13 +145,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
         var useCase = CriarCaso(position, asset: null);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 1, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 1, 1));
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -160,13 +166,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 6, 1));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2025, 1, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2025, 1, 1));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -177,13 +184,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: o calendário de teste cobre até 2030-12-31 e o título vence em 2035.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2035, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 1, 1));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2031, 6, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2031, 6, 1));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -196,13 +204,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: aporte numa terça (2025-04-01); só há CDI de 01/04. Faltam 02/04 e 03/04.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.Cdi, 100m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
         var useCase = CriarCaso(position, asset, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 1), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2025, 4, 4));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2025, 4, 4));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -214,13 +223,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: aporte numa terça (2025-04-01); só há CDI de 01/04, falta 02/04.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.Cdi, 100m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
         var useCase = CriarCaso(position, asset, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 1), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2025, 4, 4));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2025, 4, 4));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -237,6 +247,7 @@ public class GetPositionProjectionUseCaseTests
         // Arrange: a última cotação de CDI é quinta, 2025-04-17; 18/04 (Paixão), 19 e 20/04 (fim de
         // semana) e 21/04 (Tiradentes) não são úteis, então a data padrão é terça, 2025-04-22.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
@@ -244,7 +255,7 @@ public class GetPositionProjectionUseCaseTests
             position, asset, new TimeProviderStub(Now), new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert: mesmos valores do caso de 13 dias úteis e 21 dias corridos (ver teste de IOF acima).
         Assert.Equal(200, response.StatusCode);
@@ -260,6 +271,7 @@ public class GetPositionProjectionUseCaseTests
         // Arrange: sexta 2025-04-04 -> segunda 2025-04-07. Aporte em 2025-04-01: 6 dias corridos
         // e 4 dias úteis (02, 03, 04 e 07/04).
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
@@ -267,7 +279,7 @@ public class GetPositionProjectionUseCaseTests
             position, asset, new TimeProviderStub(Now), new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 4), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -280,6 +292,7 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: sem CDI importado vale a data do TimeProvider, fixada em 2025-04-22.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
@@ -287,7 +300,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCaso(position, asset, clock);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -304,6 +317,7 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "QA-R01", "QA-Banco", AssetType.Cdb, IndexType.PreFixed, 12m,
             new DateOnly(2026, 1, 1), new DateOnly(2030, 12, 31));
         var position = new Position(asset, 1_000m, new DateOnly(2026, 10, 28));
@@ -311,7 +325,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCaso(position, asset, clock);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -333,6 +347,7 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "QA-R01", "QA-Banco", AssetType.Cdb, IndexType.PreFixed, 12m,
             new DateOnly(2026, 1, 1), new DateOnly(2030, 12, 31));
         var position = new Position(asset, 1_000m, new DateOnly(2026, 10, 28));
@@ -340,7 +355,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCaso(position, asset, clock);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -353,6 +368,7 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: última cotação de CDI em quinta, 2026-10-29, então a data padrão é sexta, 2026-10-30.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "QA-06", "QA-Banco", AssetType.Cdb, IndexType.PreFixed, 12m,
             new DateOnly(2026, 1, 1), new DateOnly(2030, 12, 31));
         var position = new Position(asset, 1_000m, new DateOnly(2026, 10, 31));
@@ -360,7 +376,7 @@ public class GetPositionProjectionUseCaseTests
             position, asset, new TimeProviderStub(Now), new IndexRate(IndexType.Cdi, new DateOnly(2026, 10, 29), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -376,6 +392,7 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: sem CDI, a data padrão é a de hoje em Brasília (2026-10-30 às 22h37).
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "QA-06", "QA-Banco", AssetType.Cdb, IndexType.PreFixed, 12m,
             new DateOnly(2026, 1, 1), new DateOnly(2030, 12, 31));
         var position = new Position(asset, 1_000m, new DateOnly(2026, 10, 31));
@@ -383,7 +400,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCaso(position, asset, clock);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -399,13 +416,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "QA-06", "QA-Banco", AssetType.Cdb, IndexType.PreFixed, 12m,
             new DateOnly(2026, 1, 1), new DateOnly(2030, 12, 31));
         var position = new Position(asset, 1_000m, new DateOnly(2026, 10, 31));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 10, 30));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 10, 30));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -419,6 +437,7 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: há CDI até 2025-04-17, mas a data informada (2026-01-01) prevalece.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 1, 1));
@@ -426,7 +445,7 @@ public class GetPositionProjectionUseCaseTests
             position, asset, new TimeProviderStub(Now), new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 1, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 1, 1));
 
         // Assert: caso 1.3 da spec.
         Assert.Equal(200, response.StatusCode);
@@ -439,13 +458,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -458,6 +478,7 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: CDI até quinta, 2025-04-17; a data padrão é terça, 2025-04-22.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
@@ -465,7 +486,7 @@ public class GetPositionProjectionUseCaseTests
             position, asset, new TimeProviderStub(Now), new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -478,6 +499,7 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange: 2025-04-22 às 01h UTC ainda é 2025-04-21 em Brasília (UTC-3).
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
@@ -485,7 +507,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCaso(position, asset, clock);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -500,13 +522,14 @@ public class GetPositionProjectionUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2025, 4, 22));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2025, 5, 5));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2025, 5, 5));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -533,7 +556,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCasoDe2026(position, asset, new DateOnly(2026, 11, 19), CdiDoCaso1());
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 11, 26));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 11, 26));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -559,7 +582,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCasoDe2026(position, asset, new DateOnly(2026, 11, 19), CdiDoCaso1());
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -578,7 +601,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCasoDe2026(position, asset, new DateOnly(2026, 11, 19), CdiDoCaso1());
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 11, 26));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 11, 26));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -598,7 +621,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCasoDe2026(position, asset, new DateOnly(2026, 11, 5), IpcaDoCaso6());
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 12, 15));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 12, 15));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -626,7 +649,7 @@ public class GetPositionProjectionUseCaseTests
             IpcaDoCaso6().Append(new IndexRate(IndexType.Cdi, new DateOnly(2026, 11, 4), 0.05m)).ToArray());
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -651,7 +674,7 @@ public class GetPositionProjectionUseCaseTests
             new IndexRate(IndexType.Ipca, new DateOnly(2026, 9, 1), 0.82m));
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 11, 3));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 11, 3));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -671,7 +694,7 @@ public class GetPositionProjectionUseCaseTests
             IpcaDoCaso6().Skip(1).Append(new IndexRate(IndexType.Cdi, new DateOnly(2026, 11, 4), 0.05m)).ToArray());
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -691,7 +714,7 @@ public class GetPositionProjectionUseCaseTests
             IpcaDoCaso6().Where(rate => rate.ReferenceDate != new DateOnly(2026, 2, 1)).ToArray());
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 12, 15));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 12, 15));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -712,7 +735,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCasoDe2026(position, asset, new DateOnly(2026, 11, 24), CdiDoCaso1());
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 11, 26));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 11, 26));
 
         // Assert: os mesmos valores do caso 1.
         Assert.Equal(200, response.StatusCode);
@@ -732,7 +755,7 @@ public class GetPositionProjectionUseCaseTests
         var useCase = CriarCasoDe2026(position, asset, new DateOnly(2026, 11, 25), CdiDoCaso1());
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2026, 11, 26));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2026, 11, 26));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -744,7 +767,7 @@ public class GetPositionProjectionUseCaseTests
     }
 
     private static FixedIncomeAsset CriarCdbDe2026(IndexType indexType, decimal rate) =>
-        new("CDB Banco X", "Banco X", AssetType.Cdb, indexType, rate, new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
+        new(TestOwner.Id, "CDB Banco X", "Banco X", AssetType.Cdb, indexType, rate, new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
 
     // Calendário com os feriados de 2026 e relógio fixo no dia dado: o mesmo TimeProvider no carregador
     // (fronteiras da RN-12) e no caso de uso (data padrão).
@@ -782,13 +805,14 @@ public class GetPositionProjectionUseCaseTests
         // Arrange: caso 1a da spec da F13. Aporte em 2025-04-01, referência 2025-04-22 (d = 21):
         // próxima faixa 20,0 em aporte + 181 e fim do IOF em aporte + 30.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
         var position = new Position(asset, 1_000m, new DateOnly(2025, 4, 1));
         var useCase = CriarCaso(position, asset);
 
         // Act
-        var response = await useCase.ExecuteAsync(position.Id, new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, position.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -877,10 +901,10 @@ public class GetPositionProjectionUseCaseTests
             _asset = asset;
         }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<FixedIncomeAsset>()));
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(_asset);
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_asset));
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
 
@@ -898,14 +922,14 @@ public class GetPositionProjectionUseCaseTests
             _position = position;
         }
 
-        public Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(Enumerable.Empty<Position>());
+        public Task<IEnumerable<Position>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<Position>()));
 
-        public Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(_position);
+        public Task<Position?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_position));
 
-        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Enumerable.Empty<Position>());
+        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid ownerId, Guid assetId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<Position>()));
 
-        public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<int> CountAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(0));
 
         public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }

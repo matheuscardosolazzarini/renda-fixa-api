@@ -163,6 +163,7 @@ public class PositionCdiProjectionTests
     private static FixedIncomeAsset CriarAsset(AssetType assetType, int percentOfCdi)
     {
         return new FixedIncomeAsset(
+            TestOwner.Id,
             "Título CDI", "Emissor Teste", assetType, IndexType.Cdi, percentOfCdi,
             new DateOnly(2026, 9, 1), new DateOnly(2027, 9, 1));
     }

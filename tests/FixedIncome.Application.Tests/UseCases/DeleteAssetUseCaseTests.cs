@@ -10,6 +10,7 @@ public class DeleteAssetUseCaseTests
     private static FixedIncomeAsset CriarTitulo()
     {
         return new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Banco X", "Banco X", AssetType.Cdb, IndexType.PreFixed, 12m,
             new DateOnly(2025, 1, 1), new DateOnly(2027, 1, 1));
     }
@@ -24,7 +25,7 @@ public class DeleteAssetUseCaseTests
         var useCase = new DeleteAssetUseCase(assetRepository, positionRepository);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id);
 
         // Assert
         Assert.Equal(204, response.StatusCode);
@@ -40,7 +41,7 @@ public class DeleteAssetUseCaseTests
         var useCase = new DeleteAssetUseCase(assetRepository, positionRepository);
 
         // Act
-        var response = await useCase.ExecuteAsync(Guid.NewGuid());
+        var response = await useCase.ExecuteAsync(TestOwner.Id, Guid.NewGuid());
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -56,7 +57,7 @@ public class DeleteAssetUseCaseTests
         var useCase = new DeleteAssetUseCase(assetRepository, new PositionRepositoryStub(Enumerable.Empty<Position>()));
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id);
 
         // Assert
         Assert.Equal(409, response.StatusCode);
@@ -74,7 +75,7 @@ public class DeleteAssetUseCaseTests
         var useCase = new DeleteAssetUseCase(assetRepository, positionRepository);
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.Id);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.Id);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -93,10 +94,10 @@ public class DeleteAssetUseCaseTests
         public FixedIncomeAsset? AssetRemovido { get; private set; }
         public bool ConcurrencyConflict { get; init; }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(Enumerable.Empty<FixedIncomeAsset>());
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(Enumerable.Empty<FixedIncomeAsset>()));
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(_asset);
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_asset));
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
 
@@ -119,13 +120,13 @@ public class DeleteAssetUseCaseTests
             _positions = positions;
         }
 
-        public Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_positions);
+        public Task<IEnumerable<Position>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_positions));
 
-        public Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<Position?>(null);
+        public Task<Position?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult<Position?>(null));
 
-        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default) => Task.FromResult(_positions);
+        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid ownerId, Guid assetId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_positions));
 
-        public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<int> CountAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(0));
 
         public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }

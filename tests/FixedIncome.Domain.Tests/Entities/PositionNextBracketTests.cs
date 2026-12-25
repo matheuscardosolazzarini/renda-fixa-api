@@ -274,6 +274,7 @@ public class PositionNextBracketTests
         };
         var market = Create(new DateOnly(2026, 11, 19), rates);
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB CDI", "Emissor Teste", AssetType.Cdb, IndexType.Cdi, percentOfCdi,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var position = new Position(asset, 1000m, new DateOnly(2026, 11, 16));
@@ -299,6 +300,7 @@ public class PositionNextBracketTests
         const string realWindow = "0.09 0.18 0.33 0.33 0.70 0.88 0.67 0.58 0.16 0.07 -0.32 0.82";
         var market = Create(new DateOnly(2026, 11, 5), IpcaSeries("2025-10-01", realWindow));
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB IPCA+", "Banco X", AssetType.Cdb, IndexType.Ipca, 6m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var position = new Position(asset, 1000m, new DateOnly(2026, 10, 1));
@@ -324,6 +326,7 @@ public class PositionNextBracketTests
         // Arrange: caso 2. IPCA+ 2% com deflação de 08/2026 (-0,32), aporte 03/08/2026, vencimento 01/01/2028.
         var market = Create(Ipca("2026-08-01", -0.32m));
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB IPCA+", "Emissor Teste", AssetType.Cdb, IndexType.Ipca, 2m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var position = new Position(asset, 1000m, new DateOnly(2026, 8, 3));
@@ -341,7 +344,7 @@ public class PositionNextBracketTests
     }
 
     private static FixedIncomeAsset CriarAsset(AssetType assetType, DateOnly issueDate, DateOnly maturityDate) =>
-        new("Título", "Emissor Teste", assetType, IndexType.PreFixed, 10m, issueDate, maturityDate);
+        new(TestOwner.Id, "Título", "Emissor Teste", assetType, IndexType.PreFixed, 10m, issueDate, maturityDate);
 
     private static IndexRate[] IpcaSeries(string firstMonth, string values)
     {

@@ -16,32 +16,29 @@ public class PositionRepository : IPositionRepository
         _context = context;
     }
 
-    public async Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<Position>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default)
     {
-        return await _context.Positions
-            .AsNoTracking()
+        return await OwnedBy(ownerId)
             .OrderByDescending(p => p.ApplicationDate)
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<Position?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default)
     {
-        return await _context.Positions
-            .AsNoTracking()
+        return await OwnedBy(ownerId)
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
-    public async Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<Position>> GetByAssetIdAsync(Guid ownerId, Guid assetId, CancellationToken cancellationToken = default)
     {
-        return await _context.Positions
-            .AsNoTracking()
+        return await OwnedBy(ownerId)
             .Where(p => p.AssetId == assetId)
             .OrderByDescending(p => p.ApplicationDate)
             .ToListAsync(cancellationToken);
     }
 
-    public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
-        _context.Positions.CountAsync(cancellationToken);
+    public Task<int> CountAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
+        OwnedBy(ownerId).CountAsync(cancellationToken);
 
     public async Task AddAsync(Position position, FixedIncomeAsset asset)
     {
@@ -72,4 +69,10 @@ public class PositionRepository : IPositionRepository
             throw new ConcurrencyConflictException();
         }
     }
+
+    // RN-26: o aporte não guarda o dono, ele é o do título. O filtro fica na consulta, nunca depois dela.
+    private IQueryable<Position> OwnedBy(Guid ownerId) =>
+        _context.Positions
+            .AsNoTracking()
+            .Where(p => _context.FixedIncomeAssets.Any(a => a.Id == p.AssetId && a.OwnerId == ownerId));
 }

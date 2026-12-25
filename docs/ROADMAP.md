@@ -747,26 +747,30 @@ RN-26 (carteira por conta) da `ESPECIFICACAO.md`. A RN-22 passa a valer por cont
 
 ### Critérios de conclusão
 
-- [ ] Um teste percorre todas as rotas registradas: as públicas são exatamente as da RN-25, e as outras respondem 401 sem
+- [x] Um teste percorre todas as rotas registradas: as públicas são exatamente as da RN-25, e as outras respondem 401 sem
   token. Foi visto falhando com uma rota aberta a mais
-- [ ] Com duas contas, cada rota que recebe id é tentada com o id da outra, em leitura, projeção, alteração, exclusão e
+- [x] Com duas contas, cada rota que recebe id é tentada com o id da outra, em leitura, projeção, alteração, exclusão e
   registro de depósito: a resposta é idêntica à de um id que não existe, e os dados da outra conta não mudam
-- [ ] Listas, resumo e contagem do teto só enxergam a própria conta
-- [ ] Token vencido, alterado, de outro emissor, outra audiência, outro algoritmo, outro `typ`, sem `kid` e com `sub` que não
+- [x] Listas, resumo e contagem do teto só enxergam a própria conta
+- [x] Token vencido, alterado, de outro emissor, outra audiência, outro algoritmo, outro `typ`, sem `kid` e com `sub` que não
   é GUID recebem 401 com o texto da RN-23
-- [ ] JWKS fora do ar, lento, grande demais e com a chave trocada se comportam como a RN-24, e a API sobe com ele fora
-- [ ] `Auth:JwksUrl`, `Auth:Issuer` ou `Auth:Audience` ausente ou inválido impede a partida com mensagem direta, e o bundle de
+- [x] JWKS fora do ar, lento, grande demais e com a chave trocada se comportam como a RN-24, e a API sobe com ele fora
+- [x] `Auth:JwksUrl`, `Auth:Issuer` ou `Auth:Audience` ausente ou inválido impede a partida com mensagem direta, e o bundle de
   migração continua rodando só com a connection string
-- [ ] A migração passa num banco vazio, para num banco com investimentos sem mudar nada nele, e a coluna fica obrigatória,
+- [x] A migração passa num banco vazio, para num banco com investimentos sem mudar nada nele, e a coluna fica obrigatória,
   indexada e sem valor padrão
-- [ ] O dono não aparece em nenhuma resposta nem no `swagger.json`, e um dono enviado no corpo é ignorado
-- [ ] O token não aparece no log, no nível mais detalhado
-- [ ] Nenhum valor calculado muda: os testes de cálculo passam sem mudança de valor esperado, e a comparação com a imagem da
+- [x] O dono não aparece em nenhuma resposta nem no `swagger.json`, e um dono enviado no corpo é ignorado
+- [x] O token não aparece no log, no nível mais detalhado
+- [x] Nenhum valor calculado muda: os testes de cálculo passam sem mudança de valor esperado, e a comparação com a imagem da
   `main`, com os mesmos dados cadastrados nas duas versões, não acha diferença
-- [ ] `docker compose up` sobe a API e o login, e o roteiro do `FixedIncome.Api.http` funciona do login ao resumo
-- [ ] O smoke do `release.yml` exige 401 sem token e 200 com token emitido pela imagem do `renda-fixa-auth`
-- [ ] `dotnet build` sem warning e `dotnet test` verde, com 1827 testes ou mais
-- [ ] Mutation score do Domain continua em 80% ou mais
+- [x] `docker compose up` sobe a API e o login, e o roteiro do `FixedIncome.Api.http` funciona do login ao resumo
+- [x] O smoke do `release.yml` exige 401 sem token e 200 com token emitido pela imagem do `renda-fixa-auth`
+  (provado localmente; a primeira execução no GitHub Actions é a do merge na `main`)
+- [x] `dotnet build` sem warning e `dotnet test` verde, com 1827 testes ou mais
+- [x] Mutation score do Domain continua em 80% ou mais
+
+Status: **concluída** em 24/12/2026, ainda sem commit (2113 testes, antes 1827; mutation score do Domain 96,30%). Spec,
+validação e QA em `docs/SPEC-F18-EXECUCAO.md`, `docs/VALIDACAO-F18.md` e `docs/QA-F18.md`.
 
 ### Riscos aceitos
 
@@ -782,6 +786,12 @@ Os outros estão em "Riscos aceitos" da `SPEC-F18-EXECUCAO.md`.
   da API. A stack `rende` precisa ter a carteira apagada antes de receber a migração desta fase.
 - [ ] **AWS: incluir o `renda-fixa-auth`** no Terraform da F11 e no smoke do `infra-aws.yml`.
 - [ ] **Conta apagada.** Os investimentos dela continuam no banco, sem ninguém que os alcance.
+- [ ] **Primeira execução do `release.yml` no GitHub Actions.** Conferir o smoke novo no merge: rede do runner, mascaramento
+  do token e download das imagens do GHCR.
+- [ ] **Achados baixos do QA.** Migration no Git Bash, aviso de DataProtection, aviso de contêiner órfão ao desistir da
+  atualização e o motivo do 401 no log. Recomendações em `QA-F18.md`.
+- [ ] **Teste instável de causa desconhecida.** `Leitura_que_esperou_na_fila_conta_uma_vez_no_limite_por_minuto` recebeu um 500 uma
+  única vez durante a fase, e não se repetiu. O teste agora mostra a exceção se voltar a acontecer.
 
 ## Definição de pronto (vale para toda tarefa)
 
@@ -808,4 +818,4 @@ O núcleo da v2 está entregue: F7, F8 e F9 concluídas, com as pendências herd
 - **F15 — Variação mensal dos indexadores.** Concluída e mergeada em 15/12/2026 (PR #24), usada na W5 do front. Pendências em "Pendências herdadas da F15".
 - **F16 — Mensagens de erro para a pessoa.** Concluída em 22/12/2026 e mergeada na `main` (PR #25). Pendências em "Pendências herdadas da F16", a começar pela rodada do front para ler `fields`.
 - **F17 — Correções da auditoria de segurança.** Concluída em 23/12/2026 e mergeada na `main` (PR #28). Pendências em "Pendências da F17".
-- **F18 — Login e carteira por pessoa.** Próxima fase a implementar. Spec aprovada em 24/12/2026 (`SPEC-F18-EXECUCAO.md`); falta rodar `/executar-fase F18`, a partir da etapa 4.
+- **F18 — Login e carteira por pessoa.** Concluída em 24/12/2026, ainda sem commit. Pendências em "Pendências da F18", a começar pela rodada de login do front.

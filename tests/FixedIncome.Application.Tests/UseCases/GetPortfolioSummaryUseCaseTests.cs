@@ -35,7 +35,7 @@ public class GetPortfolioSummaryUseCaseTests
                 clock));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -53,7 +53,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { positionCdb, positionLci }, new[] { cdb, lci });
 
         // Act
-        var response = await useCase.ExecuteAsync(cdb.IssueDate.AddDays(365));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, cdb.IssueDate.AddDays(365));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -74,7 +74,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { lciPosition, firstCdb, secondCdb }, new[] { cdb, lci });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -93,7 +93,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(Array.Empty<Position>(), Array.Empty<FixedIncomeAsset>());
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -114,7 +114,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert: PreFixed 10% a.a., 2025-04-01 a 2025-04-22. Derivação do esperado:
         // - 13 dias úteis (18/04 e 21/04 são feriados), fator 1,10^(13/252) = 1,0049289,
@@ -140,7 +140,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { position }, new[] { asset }, clock);
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -159,7 +159,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -180,7 +180,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -208,7 +208,7 @@ public class GetPortfolioSummaryUseCaseTests
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -236,7 +236,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { before, after }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -261,7 +261,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { position }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -286,7 +286,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { position }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2024, 1, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2024, 1, 1));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -303,7 +303,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { old, sameDay }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -323,7 +323,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { orphan }, Array.Empty<FixedIncomeAsset>());
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -341,7 +341,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { position }, new[] { asset }, clock);
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -361,7 +361,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { position }, new[] { asset }, clock);
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -379,7 +379,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 1), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 4));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 4));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -396,7 +396,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 1), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 4));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 4));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -415,13 +415,14 @@ public class GetPortfolioSummaryUseCaseTests
     {
         // Arrange: data explícita fora da cobertura do calendário não é falta de cotação.
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "Título Teste", "Emissor Teste", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2035, 1, 1));
         var position = new Position(asset, 1_000m, asset.IssueDate);
         var useCase = CriarCaso(new[] { position }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2031, 6, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2031, 6, 1));
 
         // Assert
         Assert.DoesNotContain("importação", response.Message);
@@ -432,13 +433,14 @@ public class GetPortfolioSummaryUseCaseTests
     {
         // Arrange
         var asset = new FixedIncomeAsset(
+            TestOwner.Id,
             "Título Teste", "Emissor Teste", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2025, 1, 1), new DateOnly(2035, 1, 1));
         var position = new Position(asset, 1_000m, asset.IssueDate);
         var useCase = CriarCaso(new[] { position }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2031, 6, 1));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2031, 6, 1));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -469,7 +471,7 @@ public class GetPortfolioSummaryUseCaseTests
                 new TimeProviderStub(Now)));
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.IssueDate.AddDays(30));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.IssueDate.AddDays(30));
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -493,7 +495,7 @@ public class GetPortfolioSummaryUseCaseTests
             new PositionProjector(CriarLoader(), new TimeProviderStub(Now)));
 
         // Act
-        var response = await useCase.ExecuteAsync(asset.IssueDate.AddDays(30));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, asset.IssueDate.AddDays(30));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -509,7 +511,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { position }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -526,7 +528,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -542,7 +544,7 @@ public class GetPortfolioSummaryUseCaseTests
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -560,7 +562,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(Array.Empty<Position>(), Array.Empty<FixedIncomeAsset>(), clock);
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -576,7 +578,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { position }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -601,7 +603,7 @@ public class GetPortfolioSummaryUseCaseTests
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -621,7 +623,7 @@ public class GetPortfolioSummaryUseCaseTests
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(404, response.StatusCode);
@@ -640,7 +642,7 @@ public class GetPortfolioSummaryUseCaseTests
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -659,7 +661,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { cdbPosition, lciPosition }, new[] { cdb, lci });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -706,7 +708,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { first, second }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -731,7 +733,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { first, second }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -766,7 +768,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { cdbPosition, lciPosition, lcaPosition }, new[] { cdb, lci, lca });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -807,7 +809,7 @@ public class GetPortfolioSummaryUseCaseTests
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -845,7 +847,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { first, second, later }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -867,7 +869,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { newest, middle, oldest }, new[] { asset });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -884,9 +886,11 @@ public class GetPortfolioSummaryUseCaseTests
         // projeção é estimada. Bruto 1.018,78, IR 4,23, líquido 1.014,55. A posição em CDB PreFixed
         // da mesma data não é estimada.
         var ipcaAsset = new FixedIncomeAsset(
+            TestOwner.Id,
             "Título IPCA+", "Emissor Teste", AssetType.Cdb, IndexType.Ipca, 6m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var preFixedAsset = new FixedIncomeAsset(
+            TestOwner.Id,
             "CDB Pré", "Emissor Teste", AssetType.Cdb, IndexType.PreFixed, 10m,
             new DateOnly(2026, 1, 1), new DateOnly(2028, 1, 1));
         var ipcaPosition = new Position(ipcaAsset, 1_000m, new DateOnly(2026, 9, 1));
@@ -898,7 +902,7 @@ public class GetPortfolioSummaryUseCaseTests
             new IndexRate(IndexType.Ipca, new DateOnly(2026, 9, 1), 0.82m));
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2026, 10, 15));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2026, 10, 15));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -929,7 +933,7 @@ public class GetPortfolioSummaryUseCaseTests
             new DateOnly(2026, 11, 19), CdiDoCaso1());
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2026, 11, 26));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2026, 11, 26));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -957,7 +961,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new DateOnly(2026, 11, 5), IpcaDoCaso6());
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2026, 12, 15));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2026, 12, 15));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -981,7 +985,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new DateOnly(2026, 11, 19), CdiDoCaso1());
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -1002,7 +1006,7 @@ public class GetPortfolioSummaryUseCaseTests
             IpcaDoCaso6().Append(new IndexRate(IndexType.Cdi, new DateOnly(2026, 11, 4), 0.05m)).ToArray());
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -1027,7 +1031,7 @@ public class GetPortfolioSummaryUseCaseTests
             new IndexRate(IndexType.Ipca, new DateOnly(2026, 9, 1), 0.82m));
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2026, 11, 3));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2026, 11, 3));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -1049,7 +1053,7 @@ public class GetPortfolioSummaryUseCaseTests
             IpcaDoCaso6().Skip(1).Append(new IndexRate(IndexType.Cdi, new DateOnly(2026, 11, 4), 0.05m)).ToArray());
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -1070,7 +1074,7 @@ public class GetPortfolioSummaryUseCaseTests
             IpcaDoCaso6().Where(rate => rate.ReferenceDate != new DateOnly(2026, 2, 1)).ToArray());
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2026, 12, 15));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2026, 12, 15));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -1093,7 +1097,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new DateOnly(2026, 11, 24), CdiDoCaso1());
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2026, 11, 26));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2026, 11, 26));
 
         // Assert: os mesmos valores do caso 1.
         Assert.Equal(200, response.StatusCode);
@@ -1115,7 +1119,7 @@ public class GetPortfolioSummaryUseCaseTests
             new[] { position }, new[] { asset }, new DateOnly(2026, 11, 25), CdiDoCaso1());
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2026, 11, 26));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2026, 11, 26));
 
         // Assert
         Assert.Equal(400, response.StatusCode);
@@ -1143,7 +1147,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(new[] { lciPosition, firstCdb, secondCdb }, new[] { cdb, lci });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -1176,7 +1180,7 @@ public class GetPortfolioSummaryUseCaseTests
             new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -1199,7 +1203,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(positions, new[] { cdb, lci });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -1220,7 +1224,7 @@ public class GetPortfolioSummaryUseCaseTests
             positions, new[] { cdb, lci }, new IndexRate(IndexType.Cdi, new DateOnly(2025, 4, 17), 0.05m));
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -1247,9 +1251,9 @@ public class GetPortfolioSummaryUseCaseTests
         DateOnly? referenceDate = informarData ? new DateOnly(2025, 4, 22) : null;
 
         // Act
-        var summary = (await summaryUseCase.ExecuteAsync(referenceDate)).Data!;
-        var cdbProjection = (await assetUseCase.ExecuteAsync(cdb.Id, referenceDate)).Data!;
-        var lciProjection = (await assetUseCase.ExecuteAsync(lci.Id, referenceDate)).Data!;
+        var summary = (await summaryUseCase.ExecuteAsync(TestOwner.Id, referenceDate)).Data!;
+        var cdbProjection = (await assetUseCase.ExecuteAsync(TestOwner.Id, cdb.Id, referenceDate)).Data!;
+        var lciProjection = (await assetUseCase.ExecuteAsync(TestOwner.Id, lci.Id, referenceDate)).Data!;
 
         // Assert
         AssertTotaisIguaisAProjecaoDoTitulo(summary.ByAsset.Single(item => item.AssetId == cdb.Id), cdbProjection);
@@ -1271,7 +1275,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(positions, new[] { included, later });
 
         // Act
-        var response = await useCase.ExecuteAsync(new DateOnly(2025, 4, 22));
+        var response = await useCase.ExecuteAsync(TestOwner.Id, new DateOnly(2025, 4, 22));
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -1288,7 +1292,7 @@ public class GetPortfolioSummaryUseCaseTests
         var useCase = CriarCaso(Array.Empty<Position>(), Array.Empty<FixedIncomeAsset>());
 
         // Act
-        var response = await useCase.ExecuteAsync(referenceDate: null);
+        var response = await useCase.ExecuteAsync(TestOwner.Id, referenceDate: null);
 
         // Assert
         Assert.Equal(200, response.StatusCode);
@@ -1406,7 +1410,7 @@ public class GetPortfolioSummaryUseCaseTests
         string name = "Título Teste", string issuer = "Emissor Teste")
     {
         var start = new DateOnly(2025, 1, 1);
-        return new FixedIncomeAsset(name, issuer, assetType, indexType, rate, start, start.AddYears(2));
+        return new FixedIncomeAsset(TestOwner.Id, name, issuer, assetType, indexType, rate, start, start.AddYears(2));
     }
 
     private static FixedIncomeAsset MaterializarAssetAcimaDoTeto()
@@ -1572,14 +1576,14 @@ public class GetPortfolioSummaryUseCaseTests
             _assets = assets;
         }
 
-        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(CancellationToken cancellationToken = default)
+        public Task<IEnumerable<FixedIncomeAsset>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default)
         {
             GetAllCallCount++;
-            return Task.FromResult(_assets);
+            return TestOwner.Expect(ownerId, Task.FromResult(_assets));
         }
 
-        public Task<FixedIncomeAsset?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_assets.SingleOrDefault(asset => asset.Id == id));
+        public Task<FixedIncomeAsset?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(_assets.SingleOrDefault(asset => asset.Id == id)));
 
         public Task AddAsync(FixedIncomeAsset asset) => Task.CompletedTask;
 
@@ -1597,14 +1601,14 @@ public class GetPortfolioSummaryUseCaseTests
             _positions = positions;
         }
 
-        public Task<IEnumerable<Position>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult(_positions);
+        public Task<IEnumerable<Position>> GetAllAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(_positions));
 
-        public Task<Position?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<Position?>(null);
+        public Task<Position?> GetByIdAsync(Guid ownerId, Guid id, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult<Position?>(null));
 
-        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid assetId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(_positions.Where(p => p.AssetId == assetId).AsEnumerable());
+        public Task<IEnumerable<Position>> GetByAssetIdAsync(Guid ownerId, Guid assetId, CancellationToken cancellationToken = default) =>
+            TestOwner.Expect(ownerId, Task.FromResult(_positions.Where(p => p.AssetId == assetId).AsEnumerable()));
 
-        public Task<int> CountAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<int> CountAsync(Guid ownerId, CancellationToken cancellationToken = default) => TestOwner.Expect(ownerId, Task.FromResult(0));
 
         public Task AddAsync(Position position, FixedIncomeAsset asset) => Task.CompletedTask;
     }

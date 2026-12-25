@@ -3,10 +3,13 @@ using FixedIncome.Application.Common;
 using FixedIncome.Application.DTOs;
 using FixedIncome.Application.UseCases;
 using FixedIncome.Domain.Enums;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FixedIncome.Api.Controllers;
 
+// RN-25: pública, só tem dado de mercado.
+[AllowAnonymous]
 [ApiController]
 [Route("api/[controller]")]
 public class IndexesController : ControllerBase

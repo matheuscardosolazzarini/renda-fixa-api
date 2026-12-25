@@ -1,3 +1,4 @@
+using FixedIncome.Api.Authentication;
 using FixedIncome.Application.Common;
 using FixedIncome.Application.DTOs;
 using FixedIncome.Application.UseCases;
@@ -31,7 +32,7 @@ public class PositionsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<PositionResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Create([FromBody] CreatePositionRequest request)
     {
-        var response = await _createPositionUseCase.ExecuteAsync(request);
+        var response = await _createPositionUseCase.ExecuteAsync(User.GetAccountId(), request);
         return StatusCode(response.StatusCode, response);
     }
 
@@ -40,7 +41,7 @@ public class PositionsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<IEnumerable<PositionResponse>>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetAll()
     {
-        var response = await _getAllPositionsUseCase.ExecuteAsync();
+        var response = await _getAllPositionsUseCase.ExecuteAsync(User.GetAccountId());
         return StatusCode(response.StatusCode, response);
     }
 
@@ -51,7 +52,7 @@ public class PositionsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<PositionProjectionResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetProjection(Guid id, [FromQuery] DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
-        var response = await _getPositionProjectionUseCase.ExecuteAsync(id, referenceDate, cancellationToken);
+        var response = await _getPositionProjectionUseCase.ExecuteAsync(User.GetAccountId(), id, referenceDate, cancellationToken);
         return StatusCode(response.StatusCode, response);
     }
 }

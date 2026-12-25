@@ -232,13 +232,13 @@ public class ErrorDetailLoggingTests(PostgreSqlFixture postgres) : ApiTestBase(p
 
     private sealed class DetailedErrorUseCaseStub : IGetAllAssetsUseCase
     {
-        public Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync() =>
+        public Task<ApiResponse<IEnumerable<AssetResponse>>> ExecuteAsync(Guid ownerId) =>
             Task.FromResult(ApiResponse<IEnumerable<AssetResponse>>.BadRequest("Mensagem.", Detail));
     }
 
     private sealed class EscapingExceptionUseCaseStub : IGetAssetByIdUseCase
     {
-        public Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid id) =>
+        public Task<ApiResponse<AssetResponse>> ExecuteAsync(Guid ownerId, Guid id) =>
             throw new DomainException("Mensagem.", Detail, ["rate"]);
     }
 

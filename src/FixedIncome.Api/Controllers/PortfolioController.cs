@@ -1,3 +1,4 @@
+using FixedIncome.Api.Authentication;
 using FixedIncome.Application.Common;
 using FixedIncome.Application.DTOs;
 using FixedIncome.Application.UseCases;
@@ -23,7 +24,7 @@ public class PortfolioController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<PortfolioSummaryResponse>), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> GetSummary([FromQuery] DateOnly? referenceDate, CancellationToken cancellationToken = default)
     {
-        var response = await _getPortfolioSummaryUseCase.ExecuteAsync(referenceDate, cancellationToken);
+        var response = await _getPortfolioSummaryUseCase.ExecuteAsync(User.GetAccountId(), referenceDate, cancellationToken);
         return StatusCode(response.StatusCode, response);
     }
 }

@@ -27,8 +27,8 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         await new FixedIncomeAssetRepository(Context).AddAsync(asset);
         using var ctxUpdate = CriarContexto();
         using var ctxPosition = CriarContexto();
-        var updateAsset = await new FixedIncomeAssetRepository(ctxUpdate).GetByIdAsync(asset.Id);
-        var positionAsset = await new FixedIncomeAssetRepository(ctxPosition).GetByIdAsync(asset.Id);
+        var updateAsset = await new FixedIncomeAssetRepository(ctxUpdate).GetByIdAsync(TestOwner.Id, asset.Id);
+        var positionAsset = await new FixedIncomeAssetRepository(ctxPosition).GetByIdAsync(TestOwner.Id, asset.Id);
         await new PositionRepository(ctxPosition).AddAsync(new Position(positionAsset!, 1000m, ApplyDate), positionAsset!);
         updateAsset!.Update(asset.Name, asset.Issuer, asset.Rate, ApplyDate.AddDays(1), asset.MaturityDate, false);
 
@@ -38,8 +38,8 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         // Assert
         Assert.Equal(ConflictMessage, exception.Message);
         using var verify = CriarContexto();
-        var savedAsset = await new FixedIncomeAssetRepository(verify).GetByIdAsync(asset.Id);
-        var positions = await new PositionRepository(verify).GetByAssetIdAsync(asset.Id);
+        var savedAsset = await new FixedIncomeAssetRepository(verify).GetByIdAsync(TestOwner.Id, asset.Id);
+        var positions = await new PositionRepository(verify).GetByAssetIdAsync(TestOwner.Id, asset.Id);
         Assert.Single(positions);
         Assert.All(positions, p => Assert.InRange(p.ApplicationDate, savedAsset!.IssueDate, savedAsset.MaturityDate));
     }
@@ -54,8 +54,8 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         using var ctxPosition = CriarContexto();
         var updateRepo = new FixedIncomeAssetRepository(ctxUpdate);
         var positionRepo = new FixedIncomeAssetRepository(ctxPosition);
-        var updateAsset = await updateRepo.GetByIdAsync(asset.Id);
-        var positionAsset = await positionRepo.GetByIdAsync(asset.Id);
+        var updateAsset = await updateRepo.GetByIdAsync(TestOwner.Id, asset.Id);
+        var positionAsset = await positionRepo.GetByIdAsync(TestOwner.Id, asset.Id);
         updateAsset!.Update(asset.Name, asset.Issuer, asset.Rate, ApplyDate.AddDays(1), asset.MaturityDate, false);
         await updateRepo.UpdateAsync(updateAsset);
 
@@ -66,7 +66,7 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         // Assert
         Assert.Equal(ConflictMessage, exception.Message);
         using var verify = CriarContexto();
-        Assert.Empty(await new PositionRepository(verify).GetByAssetIdAsync(asset.Id));
+        Assert.Empty(await new PositionRepository(verify).GetByAssetIdAsync(TestOwner.Id, asset.Id));
     }
 
     [Fact]
@@ -77,8 +77,8 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         await new FixedIncomeAssetRepository(Context).AddAsync(asset);
         using var first = CriarContexto();
         using var second = CriarContexto();
-        var firstAsset = await new FixedIncomeAssetRepository(first).GetByIdAsync(asset.Id);
-        var secondAsset = await new FixedIncomeAssetRepository(second).GetByIdAsync(asset.Id);
+        var firstAsset = await new FixedIncomeAssetRepository(first).GetByIdAsync(TestOwner.Id, asset.Id);
+        var secondAsset = await new FixedIncomeAssetRepository(second).GetByIdAsync(TestOwner.Id, asset.Id);
         var repository = new PositionRepository(first);
         var otherRepository = new PositionRepository(second);
 
@@ -89,7 +89,7 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         // Assert
         Assert.Equal(ConflictMessage, exception.Message);
         using var verify = CriarContexto();
-        Assert.Single(await new PositionRepository(verify).GetByAssetIdAsync(asset.Id));
+        Assert.Single(await new PositionRepository(verify).GetByAssetIdAsync(TestOwner.Id, asset.Id));
     }
 
     [Fact]
@@ -115,8 +115,8 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         await new FixedIncomeAssetRepository(Context).AddAsync(asset);
         using var contextPosition = CriarContexto();
         using var contextDelete = CriarContexto();
-        var positionAsset = await new FixedIncomeAssetRepository(contextPosition).GetByIdAsync(asset.Id);
-        var deleteAsset = await new FixedIncomeAssetRepository(contextDelete).GetByIdAsync(asset.Id);
+        var positionAsset = await new FixedIncomeAssetRepository(contextPosition).GetByIdAsync(TestOwner.Id, asset.Id);
+        var deleteAsset = await new FixedIncomeAssetRepository(contextDelete).GetByIdAsync(TestOwner.Id, asset.Id);
         await new FixedIncomeAssetRepository(contextDelete).DeleteAsync(deleteAsset!);
         var position = new Position(positionAsset!, 1000m, ApplyDate);
 
@@ -127,7 +127,7 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         // Assert
         Assert.Equal(ConflictMessage, exception.Message);
         using var verify = CriarContexto();
-        Assert.Empty(await new PositionRepository(verify).GetByAssetIdAsync(asset.Id));
+        Assert.Empty(await new PositionRepository(verify).GetByAssetIdAsync(TestOwner.Id, asset.Id));
     }
 
     [Fact]
@@ -137,13 +137,13 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
         var asset = CriarTitulo();
         await new FixedIncomeAssetRepository(Context).AddAsync(asset);
         var repository = new FixedIncomeAssetRepository(Context);
-        var tracked = await repository.GetByIdAsync(asset.Id);
+        var tracked = await repository.GetByIdAsync(TestOwner.Id, asset.Id);
 
         // Act
         await repository.DeleteAsync(tracked!);
 
         // Assert
-        Assert.Null(await repository.GetByIdAsync(asset.Id));
+        Assert.Null(await repository.GetByIdAsync(TestOwner.Id, asset.Id));
     }
 
     [Fact]
@@ -166,20 +166,20 @@ public class AssetConcurrencyTests(PostgreSqlFixture fixture) : RepositoryTestBa
             {
                 using var scope = provider.CreateScope();
                 var useCase = scope.ServiceProvider.GetRequiredService<IUpdateAssetUseCase>();
-                return await useCase.ExecuteAsync(asset.Id, new UpdateAssetRequest(asset.Name, asset.Issuer, asset.Rate, ApplyDate.AddDays(1), asset.MaturityDate));
+                return await useCase.ExecuteAsync(TestOwner.Id, asset.Id, new UpdateAssetRequest(asset.Name, asset.Issuer, asset.Rate, ApplyDate.AddDays(1), asset.MaturityDate));
             });
             var create = Task.Run(async () =>
             {
                 using var scope = provider.CreateScope();
                 var useCase = scope.ServiceProvider.GetRequiredService<ICreatePositionUseCase>();
-                return await useCase.ExecuteAsync(new CreatePositionRequest(asset.Id, 1000m, ApplyDate));
+                return await useCase.ExecuteAsync(TestOwner.Id, new CreatePositionRequest(asset.Id, 1000m, ApplyDate));
             });
             await Task.WhenAll(update, create);
 
             // Assert: a invariante de vigÃªncia Ã© conferida a cada rodada da disputa.
             using var verify = CriarContexto();
-            var saved = await new FixedIncomeAssetRepository(verify).GetByIdAsync(asset.Id);
-            var positions = await new PositionRepository(verify).GetByAssetIdAsync(asset.Id);
+            var saved = await new FixedIncomeAssetRepository(verify).GetByIdAsync(TestOwner.Id, asset.Id);
+            var positions = await new PositionRepository(verify).GetByAssetIdAsync(TestOwner.Id, asset.Id);
             Assert.All(positions, p => Assert.InRange(p.ApplicationDate, saved!.IssueDate, saved.MaturityDate));
         }
     }
